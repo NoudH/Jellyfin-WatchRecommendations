@@ -4,8 +4,17 @@
     "name": "Watch Recommendations",
     "description": "Provides per-user watch recommendations based on viewing history, with optional Jellyfin Enhanced Seerr integration.",
     "overview": "Personalized recommendations for what to watch next.",
-    "owner": "Jellyfin-WatchRecommendations contributors",
+    "owner": "NoudH",
     "category": "General",
-    "versions": []
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/v1.0.0/Jellyfin.Plugin.WatchRecommendations_1.0.0.0.zip",
+        "checksum": "31a788ff21113bda99e2be0a2aabb9bf",
+        "timestamp": "2026-12-11T14:26:23Z",
+        "changelog": "**Full Changelog**: https://github.com/NoudH/Jellyfin-WatchRecommendations/commits/v1.0.0"
+      }
+    ]
   }
 ]
