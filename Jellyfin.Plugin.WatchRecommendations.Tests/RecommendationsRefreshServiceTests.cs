@@ -20,15 +20,19 @@ public class RecommendationsRefreshServiceTests
             {
                 UserId = failedUserId,
                 RefreshedAtUtc = DateTime.UtcNow.AddDays(-1),
-                Recommendations = [new ScoredRecommendation { Item = new RecommendationTitle { Name = "previous" }, Score = 1 }]
+                Recommendations =
+                    [new ScoredRecommendation { Item = new RecommendationTitle { Name = "previous" }, Score = 1 }]
             }, CancellationToken.None);
 
             var source = new FakeDataSource(failedUserId, successfulUserId);
             var seerrProvider = new FakeSeerrCandidateProvider(
-                [new RecommendationTitle { Id = "external", Name = "external", MediaType = "Movie", IsInLibrary = false }]);
+            [
+                new RecommendationTitle { Id = "external", Name = "external", MediaType = "Movie", IsInLibrary = false }
+            ]);
             var service = new RecommendationsRefreshService(
                 source,
                 seerrProvider,
+                new FakeWeightsProvider(RecommendationWeights.Default),
                 new RecommendationRanker(),
                 cache,
                 NullLogger<RecommendationsRefreshService>.Instance);
@@ -40,10 +44,7 @@ public class RecommendationsRefreshServiceTests
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
@@ -57,6 +58,7 @@ public class RecommendationsRefreshServiceTests
             var service = new RecommendationsRefreshService(
                 new FakeDataSource(Guid.NewGuid()),
                 new FakeSeerrCandidateProvider(),
+                new FakeWeightsProvider(RecommendationWeights.Default),
                 new RecommendationRanker(),
                 cache,
                 NullLogger<RecommendationsRefreshService>.Instance);
@@ -65,19 +67,18 @@ public class RecommendationsRefreshServiceTests
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 service.RefreshAllUsersAsync(new NoOpProgress(), cancellation.Token));
-            Assert.Empty(Directory.Exists(root) ? Directory.GetFiles(root, "*.json", SearchOption.AllDirectories) : Array.Empty<string>());
+            Assert.Empty(Directory.Exists(root)
+                ? Directory.GetFiles(root, "*.json", SearchOption.AllDirectories)
+                : Array.Empty<string>());
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
     [Fact]
-    public async Task SeerrProviderFailurePreservesPriorCache()
+    public async Task SeerrProviderFailureKeepsThePreviousCache()
     {
         var root = Path.Combine(AppContext.BaseDirectory, $"recommendations-seerr-failure-test-{Guid.NewGuid():N}");
         var userId = Guid.NewGuid();
@@ -88,25 +89,86 @@ public class RecommendationsRefreshServiceTests
             {
                 UserId = userId,
                 RefreshedAtUtc = DateTime.UtcNow.AddDays(-1),
-                Recommendations = [new ScoredRecommendation { Item = new RecommendationTitle { Name = "previous" }, Score = 1 }]
+                Recommendations =
+                    [new ScoredRecommendation { Item = new RecommendationTitle { Name = "previous" }, Score = 1 }]
             }, CancellationToken.None);
             var service = new RecommendationsRefreshService(
                 new FakeDataSource(userId),
                 new FakeSeerrCandidateProvider(exception: new InvalidOperationException("Provider unavailable")),
+                new FakeWeightsProvider(RecommendationWeights.Default),
                 new RecommendationRanker(),
                 cache,
                 NullLogger<RecommendationsRefreshService>.Instance);
 
             await service.RefreshAllUsersAsync(new NoOpProgress(), CancellationToken.None);
 
-            Assert.Equal("previous", cache.Get(userId)?.Recommendations.Single().Item.Name);
+            var recommendations = cache.Get(userId)!.Recommendations;
+            var recommendation = Assert.Single(recommendations);
+            Assert.Equal("previous", recommendation.Item.Name);
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task SeerrProviderFailureWithoutAPreviousCacheUsesLocalRecommendations()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory,
+            $"recommendations-seerr-initial-failure-test-{Guid.NewGuid():N}");
+        var userId = Guid.NewGuid();
+        try
+        {
+            var cache = new RecommendationCacheStore(root);
+            var service = new RecommendationsRefreshService(
+                new FakeDataSource(userId),
+                new FakeSeerrCandidateProvider(exception: new InvalidOperationException("Provider unavailable")),
+                new FakeWeightsProvider(RecommendationWeights.Default),
+                new RecommendationRanker(),
+                cache,
+                NullLogger<RecommendationsRefreshService>.Instance);
+
+            await service.RefreshAllUsersAsync(new NoOpProgress(), CancellationToken.None);
+
+            var recommendation = Assert.Single(cache.Get(userId)!.Recommendations);
+            Assert.Equal("new", recommendation.Item.Name);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task RefreshUsesConfiguredWeights()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, $"recommendations-weights-test-{Guid.NewGuid():N}");
+        var userId = Guid.NewGuid();
+        try
+        {
+            var cache = new RecommendationCacheStore(root);
+            var service = new RecommendationsRefreshService(
+                new FakeDataSource(userId),
+                new FakeSeerrCandidateProvider(),
+                new FakeWeightsProvider(new RecommendationWeights
+                {
+                    SimilarityWeight = 0,
+                    RatingWeight = 0,
+                    RecencyWeight = 0,
+                    InLibraryBoost = 0
+                }),
+                new RecommendationRanker(),
+                cache,
+                NullLogger<RecommendationsRefreshService>.Instance);
+
+            await service.RefreshAllUsersAsync(new NoOpProgress(), CancellationToken.None);
+
+            Assert.Equal(0, cache.Get(userId)!.Recommendations.Single().Score);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
@@ -119,19 +181,20 @@ public class RecommendationsRefreshServiceTests
             _userIds = userIds;
         }
 
-        public IReadOnlyList<Guid> GetUserIds() => _userIds;
+        public IReadOnlyList<Guid> GetUserIds()
+        {
+            return _userIds;
+        }
 
         public RecommendationProfile LoadProfile(Guid userId, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (userId == _userIds[0] && _userIds.Length > 1)
-            {
-                throw new InvalidOperationException("Fixture failure");
-            }
+            if (userId == _userIds[0] && _userIds.Length > 1) throw new InvalidOperationException("Fixture failure");
 
             return new RecommendationProfile
             {
-                Candidates = [new RecommendationTitle { Id = "new", Name = "new", MediaType = "Movie", IsInLibrary = true }]
+                Candidates =
+                    [new RecommendationTitle { Id = "new", Name = "new", MediaType = "Movie", IsInLibrary = true }]
             };
         }
     }
@@ -140,6 +203,21 @@ public class RecommendationsRefreshServiceTests
     {
         public void Report(double value)
         {
+        }
+    }
+
+    private sealed class FakeWeightsProvider : IRecommendationWeightsProvider
+    {
+        private readonly RecommendationWeights _weights;
+
+        public FakeWeightsProvider(RecommendationWeights weights)
+        {
+            _weights = weights;
+        }
+
+        public RecommendationWeights GetWeights()
+        {
+            return _weights;
         }
     }
 
@@ -162,10 +240,7 @@ public class RecommendationsRefreshServiceTests
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_exception is not null)
-            {
-                throw _exception;
-            }
+            if (_exception is not null) throw _exception;
 
             return Task.FromResult(_candidates);
         }

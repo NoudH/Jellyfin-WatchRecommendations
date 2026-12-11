@@ -4,8 +4,177 @@
     "name": "Watch Recommendations",
     "description": "Development builds of Watch Recommendations with per-user recommendations and optional Jellyfin Enhanced Seerr integration.",
     "overview": "Development builds of personalized watch recommendations.",
-    "owner": "Jellyfin-FYP contributors",
+    "owner": "NoudH",
     "category": "General",
-    "versions": []
+    "versions": [
+      {
+        "version": "0.2612.1113.5053",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.1113.5053/Jellyfin.Plugin.WatchRecommendations_0.2612.1113.5053.zip",
+        "checksum": "af8e4b3aa738e4888ddf8fe171c9ff17",
+        "timestamp": "2026-12-11T13:50:53Z",
+        "changelog": "Development build from Dev commit 930f9a7."
+      },
+      {
+        "version": "0.2612.1113.0256",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.1113.0256/Jellyfin.Plugin.WatchRecommendations_0.2612.1113.0256.zip",
+        "checksum": "5456f9f20d20b7a34ecc05d2042bba4c",
+        "timestamp": "2026-12-11T13:02:56Z",
+        "changelog": "Development build from Dev commit 0f441d6."
+      },
+      {
+        "version": "0.2612.1110.0607",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-FYP/releases/download/dev-0.2612.1110.0607/Jellyfin.Plugin.WatchRecommendations_0.2612.1110.0607.zip",
+        "checksum": "a5f5e0d57c709d592de54a034cd39345",
+        "timestamp": "2026-12-11T10:06:07Z",
+        "changelog": "Development build from Dev commit 23a576e."
+      },
+      {
+        "version": "0.2612.0414.4713",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0414.4713/Jellyfin.Plugin.WatchRecommendations_0.2612.0414.4713.zip",
+        "checksum": "2d75994615cfc00fc00d5dfd646b5909",
+        "timestamp": "2026-12-04T14:47:13Z",
+        "changelog": "Development build from Dev commit a4536f6."
+      },
+      {
+        "version": "0.2612.0414.3938",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0414.3938/Jellyfin.Plugin.WatchRecommendations_0.2612.0414.3938.zip",
+        "checksum": "8fd03ad36da7f8a03607e70a1692e912",
+        "timestamp": "2026-12-04T14:39:38Z",
+        "changelog": "Development build from Dev commit 8a1b850."
+      },
+      {
+        "version": "0.2612.0414.0531",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0414.0531/Jellyfin.Plugin.WatchRecommendations_0.2612.0414.0531.zip",
+        "checksum": "6ba78941ba358b2f7ea7e9cdb96168d9",
+        "timestamp": "2026-12-04T14:05:31Z",
+        "changelog": "Development build from Dev commit ba1e0e4."
+      },
+      {
+        "version": "0.2612.0413.5217",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0413.5217/Jellyfin.Plugin.WatchRecommendations_0.2612.0413.5217.zip",
+        "checksum": "d17eddad84da1c31d354d57109207869",
+        "timestamp": "2026-12-04T13:52:17Z",
+        "changelog": "Development build from Dev commit fb0a8f0."
+      },
+      {
+        "version": "0.2612.0413.4407",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0413.4407/Jellyfin.Plugin.WatchRecommendations_0.2612.0413.4407.zip",
+        "checksum": "e72e39e5c6c99b5e845a63fc486855e6",
+        "timestamp": "2026-12-04T13:44:07Z",
+        "changelog": "Development build from Dev commit f6929da."
+      },
+      {
+        "version": "0.2612.0413.3504",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0413.3504/Jellyfin.Plugin.WatchRecommendations_0.2612.0413.3504.zip",
+        "checksum": "71b586ce31f8ee7109c7990716aeacef",
+        "timestamp": "2026-12-04T13:35:04Z",
+        "changelog": "Development build from Dev commit 2c80016."
+      },
+      {
+        "version": "0.2612.0413.1627",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0413.1627/Jellyfin.Plugin.WatchRecommendations_0.2612.0413.1627.zip",
+        "checksum": "757d41d30356cbcbb311f744581561be",
+        "timestamp": "2026-12-04T13:16:27Z",
+        "changelog": "Development build from Dev commit 29c84fa."
+      },
+      {
+        "version": "0.2612.0413.0413",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0413.0413/Jellyfin.Plugin.WatchRecommendations_0.2612.0413.0413.zip",
+        "checksum": "8cb4484da827599aea6082aeb4a0a14c",
+        "timestamp": "2026-12-04T13:04:13Z",
+        "changelog": "Development build from Dev commit 0632019."
+      },
+      {
+        "version": "0.2612.0412.5330",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0412.5330/Jellyfin.Plugin.WatchRecommendations_0.2612.0412.5330.zip",
+        "checksum": "c63b4f3cc7556e9d5cefe12b1b58faf7",
+        "timestamp": "2026-12-04T12:53:30Z",
+        "changelog": "Development build from Dev commit 1cba766."
+      },
+      {
+        "version": "0.2612.0412.4122",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0412.4122/Jellyfin.Plugin.WatchRecommendations_0.2612.0412.4122.zip",
+        "checksum": "7788988ce65ffada9597e5acb2a26c36",
+        "timestamp": "2026-12-04T12:41:22Z",
+        "changelog": "Development build from Dev commit a5eabe2."
+      },
+      {
+        "version": "0.2612.0412.2825",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0412.2825/Jellyfin.Plugin.WatchRecommendations_0.2612.0412.2825.zip",
+        "checksum": "c6e53dc4aafa61c50745baf8b96111a1",
+        "timestamp": "2026-12-04T12:28:25Z",
+        "changelog": "Development build from Dev commit 0cf7467."
+      },
+      {
+        "version": "0.2612.0411.5306",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0411.5306/Jellyfin.Plugin.WatchRecommendations_0.2612.0411.5306.zip",
+        "checksum": "70c568f09c51b058ba2b77fa680ebc3e",
+        "timestamp": "2026-12-04T11:53:06Z",
+        "changelog": "Development build from Dev commit ca56e30."
+      },
+      {
+        "version": "0.2612.0411.4135",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0411.4135/Jellyfin.Plugin.WatchRecommendations_0.2612.0411.4135.zip",
+        "checksum": "a46fee54157736acc7608b03a173e8df",
+        "timestamp": "2026-12-04T11:41:35Z",
+        "changelog": "Development build from Dev commit 78c0c08."
+      },
+      {
+        "version": "0.2612.0410.1304",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0410.1304/Jellyfin.Plugin.WatchRecommendations_0.2612.0410.1304.zip",
+        "checksum": "34c2acb1b51d4f01b6a2e9ba67604fdf",
+        "timestamp": "2026-12-04T10:13:04Z",
+        "changelog": "Development build from Dev commit 153c044."
+      },
+      {
+        "version": "0.2612.0409.4626",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2612.0409.4626/Jellyfin.Plugin.WatchRecommendations_0.2612.0409.4626.zip",
+        "checksum": "4ce5c35d47a5b7857f3b9d7eecce559d",
+        "timestamp": "2026-12-04T09:46:26Z",
+        "changelog": "Development build from Dev commit 9c6368e."
+      },
+      {
+        "version": "0.2611.2722.1730",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2611.2722.1730/Jellyfin.Plugin.WatchRecommendations_0.2611.2722.1730.zip",
+        "checksum": "8ddca78e5ef8486bd8747e2d88b63647",
+        "timestamp": "2026-11-27T22:17:30Z",
+        "changelog": "Development build from Dev commit 0d08caa."
+      },
+      {
+        "version": "0.2611.2721.2758",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2611.2721.2758/Jellyfin.Plugin.WatchRecommendations_0.2611.2721.2758.zip",
+        "checksum": "3354911ec355e4e1f4785c6fcdff62f2",
+        "timestamp": "2026-11-27T21:27:58Z",
+        "changelog": "Development build from Dev commit 78625f9."
+      },
+      {
+        "version": "0.2611.2720.4345",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/NoudH/Jellyfin-WatchRecommendations/releases/download/dev-0.2611.2720.4345/Jellyfin.Plugin.WatchRecommendations_0.2611.2720.4345.zip",
+        "checksum": "a70e1a0e005ba5e7c9f098467c24f75b",
+        "timestamp": "2026-11-27T20:43:45Z",
+        "changelog": "Development build from Dev commit b6bda03."
+      }
+    ]
   }
 ]

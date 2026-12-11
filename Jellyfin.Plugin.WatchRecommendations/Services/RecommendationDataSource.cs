@@ -4,16 +4,14 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
-using MediaBrowser.Model.Entities;
-using MediaBrowser.Model.Querying;
 
 namespace Jellyfin.Plugin.WatchRecommendations.Services;
 
 public sealed class RecommendationDataSource : IRecommendationDataSource
 {
-    private readonly IUserManager _userManager;
     private readonly ILibraryManager _libraryManager;
     private readonly IUserDataManager _userDataManager;
+    private readonly IUserManager _userManager;
 
     public RecommendationDataSource(
         IUserManager userManager,
@@ -25,13 +23,16 @@ public sealed class RecommendationDataSource : IRecommendationDataSource
         _userDataManager = userDataManager;
     }
 
-    public IReadOnlyList<Guid> GetUserIds() => _userManager.GetUsers().Select(user => user.Id).ToList();
+    public IReadOnlyList<Guid> GetUserIds()
+    {
+        return _userManager.GetUsers().Select(user => user.Id).ToList();
+    }
 
     public RecommendationProfile LoadProfile(Guid userId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var user = _userManager.GetUserById(userId)
-            ?? throw new InvalidOperationException($"Jellyfin user {userId} no longer exists.");
+                   ?? throw new InvalidOperationException($"Jellyfin user {userId} no longer exists.");
 
         var libraryItems = _libraryManager.GetItemList(new InternalItemsQuery(user)
         {
@@ -72,24 +73,20 @@ public sealed class RecommendationDataSource : IRecommendationDataSource
                 var runtimeTicks = movie.RunTimeTicks.GetValueOrDefault();
                 var completion = userData?.Played == true
                     ? 1
-                    : runtimeTicks > 0 ? Math.Clamp((double)positionTicks / runtimeTicks, 0, 1) : 0;
-                var title = CreateTitle(movie, userData?.Rating, completion, userData?.LastPlayedDate, started, userData?.Played == true);
-                if (started)
-                {
-                    history.Add(title);
-                }
-                else
-                {
-                    candidates.Add(title);
-                }
+                    : runtimeTicks > 0
+                        ? Math.Clamp((double)positionTicks / runtimeTicks, 0, 1)
+                        : 0;
+                var isFavorite = userData?.IsFavorite == true;
+                var title = CreateTitle(movie, userData?.Rating, completion, userData?.LastPlayedDate, isFavorite,
+                    started, userData?.Played == true);
+                if (started || isFavorite) history.Add(title);
+
+                if (!started) candidates.Add(title);
 
                 continue;
             }
 
-            if (item is not Series series)
-            {
-                continue;
-            }
+            if (item is not Series series) continue;
 
             episodesBySeries.TryGetValue(series.Id, out var seriesEpisodes);
             seriesEpisodes ??= new List<Episode>();
@@ -120,30 +117,29 @@ public sealed class RecommendationDataSource : IRecommendationDataSource
                     startedEpisodes++;
                     if (episodeUserData?.LastPlayedDate is DateTime lastPlayedDate
                         && (!lastPlayed.HasValue || lastPlayedDate > lastPlayed.Value))
-                    {
                         lastPlayed = lastPlayedDate;
-                    }
                 }
             }
 
             var seriesCompletion = seriesEpisodes.Count > 0
                 ? completionTotal / seriesEpisodes.Count
-                : userData?.Played == true ? 1 : (userData?.PlaybackPositionTicks ?? 0) > 0 ? 0.5 : 0;
+                : userData?.Played == true
+                    ? 1
+                    : (userData?.PlaybackPositionTicks ?? 0) > 0
+                        ? 0.5
+                        : 0;
             var seriesWatched = userData?.Played == true
-                || seriesEpisodes.Count > 0 && playedEpisodes == seriesEpisodes.Count;
+                                || (seriesEpisodes.Count > 0 && playedEpisodes == seriesEpisodes.Count);
             var seriesStarted = startedEpisodes > 0
-                || userData?.Played == true
-                || (userData?.PlaybackPositionTicks ?? 0) > 0;
+                                || userData?.Played == true
+                                || (userData?.PlaybackPositionTicks ?? 0) > 0;
             lastPlayed ??= userData?.LastPlayedDate;
-            var seriesTitle = CreateTitle(series, userData?.Rating, seriesCompletion, lastPlayed, seriesStarted, seriesWatched);
-            if (seriesStarted)
-            {
-                history.Add(seriesTitle);
-            }
-            else
-            {
-                candidates.Add(seriesTitle);
-            }
+            var isSeriesFavorite = userData?.IsFavorite == true;
+            var seriesTitle = CreateTitle(series, userData?.Rating, seriesCompletion, lastPlayed, isSeriesFavorite,
+                seriesStarted, seriesWatched);
+            if (seriesStarted || isSeriesFavorite) history.Add(seriesTitle);
+
+            if (!seriesStarted) candidates.Add(seriesTitle);
         }
 
         return new RecommendationProfile { History = history, Candidates = candidates };
@@ -154,16 +150,20 @@ public sealed class RecommendationDataSource : IRecommendationDataSource
         double? userRating,
         double completion,
         DateTime? lastPlayed,
+        bool isFavorite,
         bool isStarted,
-        bool isWatched) =>
-        new()
+        bool isWatched)
+    {
+        return new RecommendationTitle
         {
             Id = item.Id.ToString("N"),
             MediaType = item is Movie ? "Movie" : "Series",
             Name = item.Name ?? string.Empty,
             Overview = item.Overview,
-            Genres = item.Genres?.Where(genre => !string.IsNullOrWhiteSpace(genre)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>(),
-            Tags = item.Tags?.Where(tag => !string.IsNullOrWhiteSpace(tag)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>(),
+            Genres = item.Genres?.Where(genre => !string.IsNullOrWhiteSpace(genre))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>(),
+            Tags = item.Tags?.Where(tag => !string.IsNullOrWhiteSpace(tag)).Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? new List<string>(),
             ProviderIds = item.ProviderIds is null
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 : item.ProviderIds.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
@@ -174,7 +174,9 @@ public sealed class RecommendationDataSource : IRecommendationDataSource
             Completion = completion,
             LastPlayedUtc = lastPlayed,
             IsInLibrary = true,
+            IsFavorite = isFavorite,
             IsStarted = isStarted,
             IsWatched = isWatched
         };
+    }
 }

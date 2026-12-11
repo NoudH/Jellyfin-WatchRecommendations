@@ -4,7 +4,7 @@
     "name": "Watch Recommendations",
     "description": "Provides per-user watch recommendations based on viewing history, with optional Jellyfin Enhanced Seerr integration.",
     "overview": "Personalized recommendations for what to watch next.",
-    "owner": "Jellyfin-FYP contributors",
+    "owner": "Jellyfin-WatchRecommendations contributors",
     "category": "General",
     "versions": []
   }

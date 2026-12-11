@@ -26,15 +26,13 @@ public class RecommendationCacheStoreTests
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
-    private static UserRecommendationCache Cache(Guid userId, string title) =>
-        new()
+    private static UserRecommendationCache Cache(Guid userId, string title)
+    {
+        return new UserRecommendationCache
         {
             UserId = userId,
             RefreshedAtUtc = DateTime.UtcNow,
@@ -47,4 +45,5 @@ public class RecommendationCacheStoreTests
                 }
             ]
         };
+    }
 }

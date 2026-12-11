@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Watch Recommendations</title>
+</head>
+<body>
+<div class="page type-interior pluginConfigurationPage" data-role="page">
+    <div data-role="content">
+        <div class="content-primary">
+            <section class="wr-settings">
+                <h1>Watch Recommendations</h1>
+                <p>Choose how much each signal and boost affects recommendations. Signal weights are normalized
+                    automatically, so they do not need to add up to 100%.</p>
+                <form class="wr-settings-form">
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="similarityWeight">Watched-title similarity (%)</label>
+                        <input class="emby-input" id="similarityWeight" max="100" min="0" required step="1"
+                               type="number"/>
+                        <div class="fieldDescription">How strongly genres and tags from your viewing history affect the
+                            result.
+                        </div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="ratingWeight">Rating (%)</label>
+                        <input class="emby-input" id="ratingWeight" max="100" min="0" required step="1" type="number"/>
+                        <div class="fieldDescription">How much community or user ratings affect the result.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="recencyWeight">Release recency (%)</label>
+                        <input class="emby-input" id="recencyWeight" max="100" min="0" required step="1" type="number"/>
+                        <div class="fieldDescription">How much newer releases are preferred.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="inLibraryBoost">In-library preference (%)</label>
+                        <input class="emby-input" id="inLibraryBoost" max="100" min="0" required step="1"
+                               type="number"/>
+                        <div class="fieldDescription">A small score bonus for titles already available in Jellyfin.
+                        </div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="favoriteHistoryBoost">Favorite similarity boost (%)</label>
+                        <input class="emby-input" id="favoriteHistoryBoost" max="100" min="0" required step="1"
+                               type="number"/>
+                        <div class="fieldDescription">How strongly titles you favorited influence similar
+                            recommendations.
+                        </div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="recentHistoryBoost">Recently watched similarity boost (%)</label>
+                        <input class="emby-input" id="recentHistoryBoost" max="100" min="0" required step="1"
+                               type="number"/>
+                        <div class="fieldDescription">How much more recent viewing can increase similarity to a
+                            recommendation.
+                        </div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="recentHistoryBoostDecayDays">Recently watched boost duration
+                            (days)</label>
+                        <input class="emby-input" id="recentHistoryBoostDecayDays" max="3650" min="1" required
+                               step="1" type="number"/>
+                        <div class="fieldDescription">How quickly the extra boost fades. Use a smaller number for a
+                            faster fade.
+                        </div>
+                    </div>
+                    <button class="emby-button raised button-submit" type="submit">Save</button>
+                    <p aria-live="polite" class="wr-settings-status"></p>
+                </form>
+            </section>
+        </div>
+    </div>
+    <script>
+        (function () {
+            const pluginId = '2e8de290-51e4-4a2d-b148-73f43e48a72a';
+            const fields = [
+                {id: 'similarityWeight', property: 'SimilarityWeight', fallback: 75, scale: 100, min: 0, max: 100},
+                {id: 'ratingWeight', property: 'RatingWeight', fallback: 15, scale: 100, min: 0, max: 100},
+                {id: 'recencyWeight', property: 'RecencyWeight', fallback: 10, scale: 100, min: 0, max: 100},
+                {id: 'inLibraryBoost', property: 'InLibraryBoost', fallback: 3, scale: 100, min: 0, max: 100},
+                {id: 'recentHistoryBoost', property: 'RecentHistoryBoost', fallback: 25, scale: 100, min: 0, max: 100},
+                {
+                    id: 'favoriteHistoryBoost',
+                    property: 'FavoriteHistoryBoost',
+                    fallback: 50,
+                    scale: 100,
+                    min: 0,
+                    max: 100
+                },
+                {
+                    id: 'recentHistoryBoostDecayDays',
+                    property: 'RecentHistoryBoostDecayDays',
+                    fallback: 180,
+                    scale: 1,
+                    min: 1,
+                    max: 3650,
+                    integer: true
+                }
+            ];
+
+            function boundedValue(value, field) {
+                const number = Number(value);
+                const bounded = Number.isFinite(number) ? Math.min(field.max, Math.max(field.min, number)) : field.fallback;
+                return field.integer ? Math.round(bounded) : bounded;
+            }
+
+            const page = document.querySelector('.wr-settings');
+            if (!page || page.dataset.initialized === 'true') return;
+            page.dataset.initialized = 'true';
+
+            const form = page.querySelector('.wr-settings-form');
+            const status = page.querySelector('.wr-settings-status');
+
+            function applyConfiguration(configuration) {
+                fields.forEach(field => {
+                    const camelCaseProperty = field.property[0].toLowerCase() + field.property.slice(1);
+                    const value = Number(configuration?.[field.property] ?? configuration?.[camelCaseProperty]);
+                    const displayValue = Number.isFinite(value) ? value * field.scale : field.fallback;
+                    page.querySelector('#' + field.id).value = boundedValue(displayValue, field);
+                });
+            }
+
+            applyConfiguration({});
+
+            async function loadConfiguration() {
+                status.textContent = 'Loading…';
+                try {
+                    const configuration = await ApiClient.getPluginConfiguration(pluginId);
+                    applyConfiguration(configuration);
+                    status.textContent = '';
+                } catch (error) {
+                    console.warn('Watch Recommendations: failed to load settings', error);
+                    status.textContent = 'Could not load settings. Reload the page to try again.';
+                }
+            }
+
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const button = form.querySelector('button[type="submit"]');
+                button.disabled = true;
+                status.textContent = 'Saving…';
+                try {
+                    const configuration = await ApiClient.getPluginConfiguration(pluginId);
+                    fields.forEach(field => {
+                        const input = page.querySelector('#' + field.id);
+                        const value = boundedValue(input.value, field);
+                        input.value = value;
+                        configuration[field.property] = value / field.scale;
+                    });
+                    await ApiClient.updatePluginConfiguration(pluginId, configuration);
+                    status.textContent = 'Saved. The next scheduled rebuild will use these settings.';
+                } catch (error) {
+                    console.warn('Watch Recommendations: failed to save settings', error);
+                    status.textContent = 'Could not save settings. Try again.';
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            void loadConfiguration();
+        })();
+    </script>
+</div>
+</body>
+</html>

@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Jellyfin.Plugin.WatchRecommendations.Model;
-using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.WatchRecommendations.Services;
@@ -17,6 +16,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     private const int MaximumSeerrInstances = 5;
     private const int MaximumResponseBytes = 8 * 1024 * 1024;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
+
     private static readonly IReadOnlyDictionary<int, string> MovieGenres = new Dictionary<int, string>
     {
         [12] = "Adventure", [14] = "Fantasy", [16] = "Animation", [18] = "Drama",
@@ -25,6 +25,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
         [878] = "Science Fiction", [9648] = "Mystery", [10402] = "Music",
         [10749] = "Romance", [10752] = "War", [10770] = "TV Movie"
     };
+
     private static readonly IReadOnlyDictionary<int, string> TvGenres = new Dictionary<int, string>
     {
         [16] = "Animation", [18] = "Drama", [35] = "Comedy", [37] = "Western",
@@ -35,8 +36,8 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
 
     private readonly ISeerrIntegrationConfigurationSource _configurationSource;
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly ISeerrRecommendationsFilter _recommendationsFilter;
     private readonly ILogger<JellyfinEnhancedSeerrCandidateProvider> _logger;
+    private readonly ISeerrRecommendationsFilter _recommendationsFilter;
 
     public JellyfinEnhancedSeerrCandidateProvider(
         ISeerrIntegrationConfigurationSource configurationSource,
@@ -56,38 +57,24 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (userId == Guid.Empty)
-        {
-            return Array.Empty<RecommendationTitle>();
-        }
+        if (userId == Guid.Empty) return Array.Empty<RecommendationTitle>();
 
         var seeds = GetSeeds(history);
-        if (seeds.Count == 0)
-        {
-            return Array.Empty<RecommendationTitle>();
-        }
+        if (seeds.Count == 0) return Array.Empty<RecommendationTitle>();
 
         var configuration = _configurationSource.GetConfiguration();
         if (configuration is not { Enabled: true }
             || string.IsNullOrWhiteSpace(configuration.ApiKey)
             || IsUserBlocked(configuration.BlockedUserIds, userId))
-        {
             return Array.Empty<RecommendationTitle>();
-        }
 
         var urls = ParseBaseUrls(configuration.BaseUrls);
-        if (urls.Count == 0)
-        {
-            return Array.Empty<RecommendationTitle>();
-        }
+        if (urls.Count == 0) return Array.Empty<RecommendationTitle>();
 
         var httpClient = _httpClientFactory.CreateClient(HttpClientName);
         var linkedAccount = await FindLinkedUserAsync(urls, configuration.ApiKey, userId, httpClient, cancellationToken)
             .ConfigureAwait(false);
-        if (linkedAccount is null)
-        {
-            return Array.Empty<RecommendationTitle>();
-        }
+        if (linkedAccount is null) return Array.Empty<RecommendationTitle>();
 
         var candidates = new List<RecommendationTitle>();
         foreach (var seed in seeds)
@@ -105,20 +92,14 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
             var filteredJson = await _recommendationsFilter
                 .FilterAsync(json, apiPath, userId, cancellationToken)
                 .ConfigureAwait(false);
-            if (filteredJson is null)
-            {
-                continue;
-            }
+            if (filteredJson is null) continue;
 
             using var document = JsonDocument.Parse(filteredJson);
             var results = ReadResults(document.RootElement);
             foreach (var result in results.Take(MaximumCandidatesPerSeed))
             {
                 var candidate = CreateCandidate(result, seed.SeerrMediaType);
-                if (candidate is not null)
-                {
-                    candidates.Add(candidate);
-                }
+                if (candidate is not null) candidates.Add(candidate);
             }
         }
 
@@ -144,9 +125,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
                 using var document = JsonDocument.Parse(json);
                 var root = document.RootElement;
                 if (!TryGetProperty(root, "results", out var users) || users.ValueKind != JsonValueKind.Array)
-                {
                     throw new JsonException("Seerr user lookup did not contain a results array.");
-                }
 
                 receivedValidResponse = true;
                 foreach (var user in users.EnumerateArray())
@@ -155,15 +134,10 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
                             NormalizeUserId(ReadString(user, "jellyfinUserId")),
                             userId.ToString("N"),
                             StringComparison.OrdinalIgnoreCase))
-                    {
                         continue;
-                    }
 
                     var seerrUserId = ReadString(user, "id");
-                    if (!string.IsNullOrWhiteSpace(seerrUserId))
-                    {
-                        return new LinkedSeerrAccount(baseUrl, seerrUserId);
-                    }
+                    if (!string.IsNullOrWhiteSpace(seerrUserId)) return new LinkedSeerrAccount(baseUrl, seerrUserId);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -173,14 +147,13 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
             catch (Exception exception)
             {
                 lastError = exception;
-                _logger.LogWarning(exception, "Could not resolve a linked Seerr account from a configured JE instance.");
+                _logger.LogWarning(exception,
+                    "Could not resolve a linked Seerr account from a configured JE instance.");
             }
         }
 
         if (!receivedValidResponse && lastError is not null)
-        {
             throw new HttpRequestException("Unable to resolve the Jellyfin user's Seerr account.", lastError);
-        }
 
         return null;
     }
@@ -196,10 +169,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.UserAgent.ParseAdd("JellyfinWatchRecommendations/1.0");
         request.Headers.Add("X-Api-Key", apiKey);
-        if (!string.IsNullOrWhiteSpace(seerrUserId))
-        {
-            request.Headers.Add("X-Api-User", seerrUserId);
-        }
+        if (!string.IsNullOrWhiteSpace(seerrUserId)) request.Headers.Add("X-Api-User", seerrUserId);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(RequestTimeout);
@@ -209,23 +179,17 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-            {
                 throw new HttpRequestException($"Seerr returned HTTP {(int)response.StatusCode}.");
-            }
 
             var contentType = response.Content.Headers.ContentType?.MediaType;
             if (contentType is null
                 || !(contentType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
-                    || contentType.StartsWith("application/", StringComparison.OrdinalIgnoreCase)
-                        && contentType.EndsWith("+json", StringComparison.OrdinalIgnoreCase)))
-            {
+                     || (contentType.StartsWith("application/", StringComparison.OrdinalIgnoreCase)
+                         && contentType.EndsWith("+json", StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidDataException("Seerr returned a non-JSON response.");
-            }
 
             if (response.Content.Headers.ContentLength > MaximumResponseBytes)
-            {
                 throw new InvalidDataException("Seerr response exceeded the configured size limit.");
-            }
 
             return await ReadBoundedResponseAsync(response, timeout.Token).ConfigureAwait(false);
         }
@@ -235,7 +199,8 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
         }
     }
 
-    private static async Task<string> ReadBoundedResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> ReadBoundedResponseAsync(HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var buffer = new MemoryStream();
@@ -244,9 +209,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
         while ((read = await stream.ReadAsync(chunk.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
         {
             if (buffer.Length + read > MaximumResponseBytes)
-            {
                 throw new InvalidDataException("Seerr response exceeded the configured size limit.");
-            }
 
             buffer.Write(chunk, 0, read);
         }
@@ -257,9 +220,10 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     private static List<RecommendationSeed> GetSeeds(IReadOnlyList<RecommendationTitle> history)
     {
         return history
-            .Select(item => TryGetTmdbId(item, out var tmdbId) && TryGetSeerrMediaType(item.MediaType, out var mediaType)
-                ? new RecommendationSeed(item, tmdbId, mediaType)
-                : null)
+            .Select(item =>
+                TryGetTmdbId(item, out var tmdbId) && TryGetSeerrMediaType(item.MediaType, out var mediaType)
+                    ? new RecommendationSeed(item, tmdbId, mediaType)
+                    : null)
             .Where(seed => seed is not null)
             .Select(seed => seed!)
             .OrderByDescending(seed => seed.Title.LastPlayedUtc ?? DateTime.MinValue)
@@ -273,7 +237,6 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     private static bool TryGetTmdbId(RecommendationTitle item, out string tmdbId)
     {
         foreach (var pair in item.ProviderIds)
-        {
             if (pair.Key.Equals("Tmdb", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(pair.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
                 && parsed > 0)
@@ -281,7 +244,6 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
                 tmdbId = parsed.ToString(CultureInfo.InvariantCulture);
                 return true;
             }
-        }
 
         tmdbId = string.Empty;
         return false;
@@ -321,10 +283,10 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(value => value.Trim())
             .Where(value => Uri.TryCreate(value, UriKind.Absolute, out var uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-                && string.IsNullOrEmpty(uri.UserInfo)
-                && string.IsNullOrEmpty(uri.Query)
-                && string.IsNullOrEmpty(uri.Fragment))
+                            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                            && string.IsNullOrEmpty(uri.UserInfo)
+                            && string.IsNullOrEmpty(uri.Query)
+                            && string.IsNullOrEmpty(uri.Fragment))
             .Select(value => new Uri(value, UriKind.Absolute).GetLeftPart(UriPartial.Path).TrimEnd('/'))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaximumSeerrInstances)
@@ -333,10 +295,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
 
     private static IReadOnlyList<JsonElement> ReadResults(JsonElement root)
     {
-        if (root.ValueKind == JsonValueKind.Array)
-        {
-            return root.EnumerateArray().ToList();
-        }
+        if (root.ValueKind == JsonValueKind.Array) return root.EnumerateArray().ToList();
 
         return TryGetProperty(root, "results", out var results) && results.ValueKind == JsonValueKind.Array
             ? results.EnumerateArray().ToList()
@@ -347,9 +306,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     {
         if (!int.TryParse(ReadString(result, "id"), NumberStyles.None, CultureInfo.InvariantCulture, out var tmdbId)
             || tmdbId <= 0)
-        {
             return null;
-        }
 
         var responseMediaType = ReadString(result, "mediaType");
         var mediaType = responseMediaType?.ToLowerInvariant() switch
@@ -359,10 +316,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
             null or "" => seedMediaType == "movie" ? "Movie" : "Series",
             _ => null
         };
-        if (mediaType is null)
-        {
-            return null;
-        }
+        if (mediaType is null) return null;
 
         var genres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         AddGenres(result, "genres", genres, mediaType);
@@ -370,10 +324,7 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
         AddGenres(result, "genre_ids", genres, mediaType);
 
         var title = ReadString(result, "title") ?? ReadString(result, "name");
-        if (string.IsNullOrWhiteSpace(title))
-        {
-            return null;
-        }
+        if (string.IsNullOrWhiteSpace(title)) return null;
 
         return new RecommendationTitle
         {
@@ -394,35 +345,24 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
 
     private static void AddGenres(JsonElement item, string propertyName, ISet<string> genres, string mediaType)
     {
-        if (!TryGetProperty(item, propertyName, out var values) || values.ValueKind != JsonValueKind.Array)
-        {
-            return;
-        }
+        if (!TryGetProperty(item, propertyName, out var values) || values.ValueKind != JsonValueKind.Array) return;
 
         var genreMap = mediaType == "Movie" ? MovieGenres : TvGenres;
         foreach (var value in values.EnumerateArray())
-        {
             if (value.ValueKind == JsonValueKind.String)
             {
                 var genre = value.GetString();
-                if (!string.IsNullOrWhiteSpace(genre))
-                {
-                    genres.Add(genre);
-                }
+                if (!string.IsNullOrWhiteSpace(genre)) genres.Add(genre);
             }
             else if (value.ValueKind == JsonValueKind.Object)
             {
                 var genre = ReadString(value, "name");
-                if (!string.IsNullOrWhiteSpace(genre))
-                {
-                    genres.Add(genre);
-                }
+                if (!string.IsNullOrWhiteSpace(genre)) genres.Add(genre);
             }
             else if (value.TryGetInt32(out var genreId) && genreMap.TryGetValue(genreId, out var genre))
             {
                 genres.Add(genre);
             }
-        }
     }
 
     private static DateTime? ReadDate(JsonElement element, params string[] propertyNames)
@@ -437,21 +377,13 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     {
         foreach (var propertyName in propertyNames)
         {
-            if (!TryGetProperty(element, propertyName, out var value))
-            {
-                continue;
-            }
+            if (!TryGetProperty(element, propertyName, out var value)) continue;
 
-            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number))
-            {
-                return number;
-            }
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)) return number;
 
             if (value.ValueKind == JsonValueKind.String
                 && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-            {
                 return number;
-            }
         }
 
         return null;
@@ -461,20 +393,11 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     {
         foreach (var propertyName in propertyNames)
         {
-            if (!TryGetProperty(element, propertyName, out var value))
-            {
-                continue;
-            }
+            if (!TryGetProperty(element, propertyName, out var value)) continue;
 
-            if (value.ValueKind == JsonValueKind.String)
-            {
-                return value.GetString();
-            }
+            if (value.ValueKind == JsonValueKind.String) return value.GetString();
 
-            if (value.ValueKind == JsonValueKind.Number)
-            {
-                return value.GetRawText();
-            }
+            if (value.ValueKind == JsonValueKind.Number) return value.GetRawText();
         }
 
         return null;
@@ -483,22 +406,21 @@ public sealed class JellyfinEnhancedSeerrCandidateProvider : ISeerrCandidateProv
     private static bool TryGetProperty(JsonElement element, string propertyName, out JsonElement value)
     {
         if (element.ValueKind == JsonValueKind.Object)
-        {
             foreach (var property in element.EnumerateObject())
-            {
                 if (property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
                 {
                     value = property.Value;
                     return true;
                 }
-            }
-        }
 
         value = default;
         return false;
     }
 
-    private static string NormalizeUserId(string? value) => (value ?? string.Empty).Replace("-", string.Empty, StringComparison.Ordinal);
+    private static string NormalizeUserId(string? value)
+    {
+        return (value ?? string.Empty).Replace("-", string.Empty, StringComparison.Ordinal);
+    }
 
     private sealed record RecommendationSeed(RecommendationTitle Title, string TmdbId, string SeerrMediaType);
 

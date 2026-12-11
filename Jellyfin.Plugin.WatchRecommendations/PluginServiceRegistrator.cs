@@ -1,7 +1,7 @@
 using Jellyfin.Plugin.WatchRecommendations.ScheduledTasks;
 using Jellyfin.Plugin.WatchRecommendations.Services;
-using MediaBrowser.Controller;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,13 +18,19 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 UseCookies = false
             });
         serviceCollection.AddSingleton<RecommendationRanker>();
+        serviceCollection.AddSingleton<IRecommendationWeightsProvider, PluginRecommendationWeightsProvider>();
         serviceCollection.AddSingleton<RecommendationDataSource>();
-        serviceCollection.AddSingleton<IRecommendationDataSource>(provider => provider.GetRequiredService<RecommendationDataSource>());
-        serviceCollection.AddSingleton<ISeerrIntegrationConfigurationSource, JellyfinEnhancedSeerrConfigurationSource>();
+        serviceCollection.AddSingleton<IRecommendationItemsProvider, RecommendationItemsProvider>();
+        serviceCollection.AddSingleton<IRecommendationDataSource>(provider =>
+            provider.GetRequiredService<RecommendationDataSource>());
+        serviceCollection
+            .AddSingleton<ISeerrIntegrationConfigurationSource, JellyfinEnhancedSeerrConfigurationSource>();
         serviceCollection.AddSingleton<ISeerrRecommendationsFilter, JellyfinEnhancedSeerrRecommendationsFilter>();
         serviceCollection.AddSingleton<ISeerrCandidateProvider, JellyfinEnhancedSeerrCandidateProvider>();
-        serviceCollection.AddSingleton(provider => new RecommendationCacheStore(provider.GetRequiredService<IApplicationPaths>().PluginsPath));
+        serviceCollection.AddSingleton(provider =>
+            new RecommendationCacheStore(provider.GetRequiredService<IApplicationPaths>().PluginsPath));
         serviceCollection.AddSingleton<RecommendationsRefreshService>();
         serviceCollection.AddTransient<RebuildRecommendationsTask>();
+        serviceCollection.AddHostedService<PluginPagesRegistrationService>();
     }
 }

@@ -3,7 +3,7 @@ name: Build and publish release
 on:
   push:
     tags:
-      - 'v*'
+      - '**'
 
 permissions:
   contents: write
@@ -22,17 +22,23 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Validate release tag
         id: version
         shell: bash
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          version="${tag#v}"
-          if [[ ! "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Release tags must use the format vMAJOR.MINOR.PATCH.REVISION, for example v1.0.0.0." >&2
+          semver="${tag#v}"
+          if [[ ! "${tag}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Release tags must use three-part SemVer, for example v1.0.0." >&2
             exit 1
           fi
+          version="${semver}.0"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
@@ -40,12 +46,15 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: >-
-          dotnet test Jellyfin-FYP.sln
+          dotnet test Jellyfin-WatchRecommendations.sln
           --configuration Release
           --verbosity minimal
           -p:Version="${RELEASE_VERSION}"
           -p:AssemblyVersion="${RELEASE_VERSION}"
           -p:FileVersion="${RELEASE_VERSION}"
+
+      - name: Test JavaScript integrations
+        run: node --test Jellyfin.Plugin.WatchRecommendations.Tests/KefinTweaksRecommendations.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/ConfigurationPage.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/RecommendationsPage.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/CustomTabsRecommendations.test.cjs
 
       - name: Build and package plugin
         id: package
