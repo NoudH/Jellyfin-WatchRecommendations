@@ -18,17 +18,22 @@ public sealed record RecommendationWeights
 
     public int RecentHistoryBoostDecayDays { get; init; } = 180;
 
-    public RecommendationWeights Sanitize() => this with
+    public RecommendationWeights Sanitize()
     {
-        SimilarityWeight = Normalize(SimilarityWeight, Default.SimilarityWeight),
-        RatingWeight = Normalize(RatingWeight, Default.RatingWeight),
-        RecencyWeight = Normalize(RecencyWeight, Default.RecencyWeight),
-        InLibraryBoost = Normalize(InLibraryBoost, Default.InLibraryBoost),
-        RecentHistoryBoost = Normalize(RecentHistoryBoost, Default.RecentHistoryBoost),
-        FavoriteHistoryBoost = Normalize(FavoriteHistoryBoost, Default.FavoriteHistoryBoost),
-        RecentHistoryBoostDecayDays = Math.Clamp(RecentHistoryBoostDecayDays, 1, 3650)
-    };
+        return this with
+        {
+            SimilarityWeight = Normalize(SimilarityWeight, Default.SimilarityWeight),
+            RatingWeight = Normalize(RatingWeight, Default.RatingWeight),
+            RecencyWeight = Normalize(RecencyWeight, Default.RecencyWeight),
+            InLibraryBoost = Normalize(InLibraryBoost, Default.InLibraryBoost),
+            RecentHistoryBoost = Normalize(RecentHistoryBoost, Default.RecentHistoryBoost),
+            FavoriteHistoryBoost = Normalize(FavoriteHistoryBoost, Default.FavoriteHistoryBoost),
+            RecentHistoryBoostDecayDays = Math.Clamp(RecentHistoryBoostDecayDays, 1, 3650)
+        };
+    }
 
-    private static double Normalize(double value, double fallback) =>
-        double.IsFinite(value) ? Math.Clamp(value, 0, 1) : fallback;
+    private static double Normalize(double value, double fallback)
+    {
+        return double.IsFinite(value) ? Math.Clamp(value, 0, 1) : fallback;
+    }
 }

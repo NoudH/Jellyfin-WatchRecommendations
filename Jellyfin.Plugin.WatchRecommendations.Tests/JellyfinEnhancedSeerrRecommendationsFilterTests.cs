@@ -22,13 +22,17 @@ public class JellyfinEnhancedSeerrRecommendationsFilterTests
         const string json = "{\"results\":[{\"title\":\"External recommendation\"}]}";
         var filter = new JellyfinEnhancedSeerrRecommendationsFilter(new EmptyServiceProvider());
 
-        var result = await filter.FilterAsync(json, "/api/v1/movie/101/recommendations?page=1", Guid.NewGuid(), CancellationToken.None);
+        var result = await filter.FilterAsync(json, "/api/v1/movie/101/recommendations?page=1", Guid.NewGuid(),
+            CancellationToken.None);
 
         Assert.Equal(json, result);
     }
 
     private sealed class EmptyServiceProvider : IServiceProvider
     {
-        public object? GetService(Type serviceType) => null;
+        public object? GetService(Type serviceType)
+        {
+            return null;
+        }
     }
 }

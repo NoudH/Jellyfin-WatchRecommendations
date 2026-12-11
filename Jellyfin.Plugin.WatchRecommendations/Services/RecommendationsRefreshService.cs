@@ -5,12 +5,12 @@ namespace Jellyfin.Plugin.WatchRecommendations.Services;
 
 public sealed class RecommendationsRefreshService
 {
+    private readonly RecommendationCacheStore _cacheStore;
     private readonly IRecommendationDataSource _dataSource;
+    private readonly ILogger<RecommendationsRefreshService> _logger;
+    private readonly RecommendationRanker _ranker;
     private readonly ISeerrCandidateProvider _seerrCandidateProvider;
     private readonly IRecommendationWeightsProvider _weightsProvider;
-    private readonly RecommendationRanker _ranker;
-    private readonly RecommendationCacheStore _cacheStore;
-    private readonly ILogger<RecommendationsRefreshService> _logger;
 
     public RecommendationsRefreshService(
         IRecommendationDataSource dataSource,
@@ -89,7 +89,9 @@ public sealed class RecommendationsRefreshService
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Failed to refresh recommendations for Jellyfin user {UserId}; keeping the previous cache.", userId);
+                _logger.LogError(exception,
+                    "Failed to refresh recommendations for Jellyfin user {UserId}; keeping the previous cache.",
+                    userId);
             }
 
             progress.Report((index + 1d) / userIds.Count * 100);

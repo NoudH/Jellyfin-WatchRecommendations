@@ -1,166 +1,298 @@
-<div data-role="content">
-  <section class="watch-recommendations-page" aria-live="polite">
-    <h1>Recommended</h1>
-    <p class="wr-status">Loading…</p>
-    <button class="raised button-submit wr-reload" type="button">Reload</button>
-    <div class="wr-grid"></div>
-  </section>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Watch Recommendations</title>
+</head>
+<body>
+<div class="page type-interior" data-role="page">
+    <div data-role="content">
+        <div class="content-primary">
+            <section aria-live="polite" class="watch-recommendations-page">
+                <div class="sectionTitleContainer">
+                    <h1 class="sectionTitle">Recommended</h1>
+                    <button class="emby-button raised button-submit wr-reload" type="button">Reload</button>
+                </div>
+                <p class="fieldDescription wr-status">Loading…</p>
+                <div class="itemsContainer vertical-wrap padded-left padded-right wr-grid"
+                     is="emby-itemscontainer"></div>
+            </section>
+        </div>
+    </div>
+    <style>
+        .watch-recommendations-page {
+            padding-top: 1em;
+        }
+
+        .wr-status:empty {
+            display: none;
+        }
+    </style>
+    <script>
+        (function () {
+            const page = document.currentScript?.closest('[data-role="page"]')?.querySelector('.watch-recommendations-page')
+                || document.querySelector('.watch-recommendations-page');
+            if (!page || page.dataset.initialized === 'true') return;
+            page.dataset.initialized = 'true';
+
+            const status = page.querySelector('.wr-status');
+            const grid = page.querySelector('.wr-grid');
+            const reload = page.querySelector('.wr-reload');
+            let requestVersion = 0;
+
+            function read(value, camelName, pascalName) {
+                return value?.[camelName] ?? value?.[pascalName];
+            }
+
+            function setStatus(message) {
+                status.textContent = message;
+                status.hidden = !message;
+            }
+
+            function normalizeMediaType(item) {
+                const type = String(read(item, 'type', 'Type') || read(item, 'mediaType', 'MediaType') || '').toLowerCase();
+                if (type === 'movie' || type === 'movies') return 'movie';
+                if (type === 'series' || type === 'tv' || type === 'show' || type === 'shows') return 'tv';
+                return null;
+            }
+
+            function getTmdbId(item) {
+                const ids = read(item, 'providerIds', 'ProviderIds') || {};
+                const value = Object.entries(ids).find(([key, id]) => key.toLowerCase() === 'tmdb' && id != null)?.[1];
+                const id = Number(value);
+                return Number.isSafeInteger(id) && id > 0 ? id : null;
+            }
+
+            function buildLocalCard(item) {
+                const id = read(item, 'id', 'Id');
+                if (!id) return null;
+
+                try {
+                    const card = window.cardBuilder?.buildCard?.(item, true, 'portrait');
+                    if (card) return card;
+                } catch (error) {
+                    console.warn('Watch Recommendations: Jellyfin card builder failed; using a native card', error);
+                }
+
+                const name = read(item, 'name', 'Name') || 'Untitled';
+                const card = document.createElement('div');
+                card.className = 'card overflowPortraitCard card-hoverable card-withuserdata';
+
+                const box = document.createElement('div');
+                box.className = 'cardBox cardBox-bottompadded';
+                const scalable = document.createElement('div');
+                scalable.className = 'cardScalable';
+
+                const padder = document.createElement('div');
+                padder.className = 'cardPadder cardPadder-overflowPortrait';
+                scalable.appendChild(padder);
+
+                const imageContainer = document.createElement('div');
+                imageContainer.className = 'cardImageContainer coveredImage cardContent';
+                try {
+                    const imageUrl = window.ApiClient?.getImageUrl?.(id, 'Primary', {maxWidth: 420});
+                    if (imageUrl) imageContainer.style.backgroundImage = `url("${String(imageUrl).replace(/["\\]/g, '\\$&')}")`;
+                } catch (_) {
+                    // Keep the native card placeholder when Jellyfin has no poster URL.
+                }
+                scalable.appendChild(imageContainer);
+
+                const detailsUrl = `#!/details?id=${encodeURIComponent(String(id))}`;
+                const posterLink = document.createElement('a');
+                posterLink.setAttribute('is', 'emby-linkbutton');
+                posterLink.className = 'cardOverlayContainer focusable';
+                posterLink.href = detailsUrl;
+                posterLink.setAttribute('aria-label', name);
+                posterLink.tabIndex = 0;
+                scalable.appendChild(posterLink);
+                box.appendChild(scalable);
+
+                const titleContainer = document.createElement('div');
+                titleContainer.className = 'cardText cardTextCentered cardText-first';
+                const titleLink = document.createElement('a');
+                titleLink.setAttribute('is', 'emby-linkbutton');
+                titleLink.href = detailsUrl;
+                titleLink.textContent = name;
+                titleContainer.appendChild(titleLink);
+                box.appendChild(titleContainer);
+                card.appendChild(box);
+                return card;
+            }
+
+            function getSeerrCardFactory(je) {
+                const publicUi = je?.jellyseerrUI;
+                if (typeof publicUi?.createJellyseerrCard === 'function') {
+                    return {owner: publicUi, create: publicUi.createJellyseerrCard};
+                }
+
+                const internalUi = je?.internals?.jellyseerrUi;
+                if (typeof internalUi?.createJellyseerrCard === 'function') {
+                    return {owner: internalUi, create: internalUi.createJellyseerrCard};
+                }
+
+                return null;
+            }
+
+            function toSeerrCardItem(recommendation, mediaType, tmdbId, details) {
+                if (!details) return null;
+
+                const item = recommendation.item;
+                const rawRating = details.voteAverage ?? details.vote_average ?? read(item, 'communityRating', 'CommunityRating');
+                const rating = Number(rawRating);
+                const mediaInfo = details.mediaInfo && typeof details.mediaInfo === 'object' ? {...details.mediaInfo} : {};
+                delete mediaInfo.jellyfinMediaId;
+                delete mediaInfo.jellyfinMediaId4k;
+                const premiereDate = read(item, 'premiereDate', 'PremiereDate');
+                const date = premiereDate ? String(premiereDate).slice(0, 10) : undefined;
+                const name = details.title || details.name || read(item, 'name', 'Name') || 'Untitled';
+
+                return {
+                    ...details,
+                    id: tmdbId,
+                    mediaType,
+                    title: name,
+                    name,
+                    overview: details.overview || read(item, 'overview', 'Overview') || '',
+                    posterPath: details.posterPath || details.poster_path || null,
+                    voteAverage: Number.isFinite(rating) ? rating : 0,
+                    releaseDate: details.releaseDate || details.release_date || (mediaType === 'movie' ? date : undefined),
+                    firstAirDate: details.firstAirDate || details.first_air_date || (mediaType === 'tv' ? date : undefined),
+                    mediaInfo
+                };
+            }
+
+            async function getSeerrContext() {
+                const je = window.JellyfinEnhanced;
+                const api = je?.jellyseerrAPI;
+                if (typeof api?.checkUserStatus !== 'function') return null;
+
+                try {
+                    const userStatus = await api.checkUserStatus();
+                    if (userStatus?.active !== true || userStatus?.userFound !== true) return null;
+
+                    let factory = getSeerrCardFactory(je);
+                    if (!factory && typeof je?.loader?.ensure === 'function') {
+                        await je.loader.ensure(['seerr']);
+                        factory = getSeerrCardFactory(je);
+                    }
+
+                    return factory ? {api, factory} : null;
+                } catch (error) {
+                    console.warn('Watch Recommendations: JE Seerr is unavailable for this user', error);
+                    return null;
+                }
+            }
+
+            function isCurrent(version, userId) {
+                return version === requestVersion && userId === window.ApiClient?.getCurrentUserId?.();
+            }
+
+            async function renderExternalCards(recommendations, context, version, userId) {
+                const factory = context.factory;
+                for (let start = 0; start < recommendations.length; start += 4) {
+                    if (!isCurrent(version, userId)) return;
+                    const batch = recommendations.slice(start, start + 4);
+                    const cards = await Promise.all(batch.map(async entry => {
+                        const getDetails = entry.mediaType === 'movie'
+                            ? context.api.fetchMovieDetails
+                            : context.api.fetchTvShowDetails;
+                        if (typeof getDetails !== 'function') return null;
+
+                        try {
+                            const details = await getDetails.call(context.api, entry.tmdbId);
+                            if (!isCurrent(version, userId)) return null;
+                            const cardItem = toSeerrCardItem(entry.recommendation, entry.mediaType, entry.tmdbId, details);
+                            const card = cardItem ? factory.create.call(factory.owner, cardItem, true, true) : null;
+                            if (card?.style) card.style.order = String(entry.index);
+                            return card;
+                        } catch (error) {
+                            console.warn('Watch Recommendations: failed to build a Seerr card', error);
+                            return null;
+                        }
+                    }));
+
+                    if (!isCurrent(version, userId)) return;
+                    for (const card of cards) {
+                        if (card) grid.appendChild(card);
+                    }
+                }
+            }
+
+            async function render(data, version, userId) {
+                grid.replaceChildren();
+                const items = read(data, 'recommendations', 'Recommendations');
+                if (!Array.isArray(items) || !items.length) {
+                    setStatus('No recommendations yet.');
+                    return;
+                }
+
+                const localRecommendations = [];
+                const externalRecommendations = [];
+                items.forEach((recommendation, index) => {
+                    const item = read(recommendation, 'item', 'Item');
+                    if (!item) return;
+                    const mediaType = normalizeMediaType(item);
+                    if (!mediaType) return;
+
+                    if (read(item, 'isInLibrary', 'IsInLibrary') === true) {
+                        localRecommendations.push({item, index});
+                        return;
+                    }
+
+                    const tmdbId = getTmdbId(item);
+                    if (read(item, 'isInLibrary', 'IsInLibrary') === false && tmdbId) {
+                        externalRecommendations.push({recommendation, mediaType, tmdbId, index});
+                    }
+                });
+
+                for (const entry of localRecommendations) {
+                    const card = buildLocalCard(entry.item);
+                    if (!card) continue;
+                    if (card.style) card.style.order = String(entry.index);
+                    grid.appendChild(card);
+                }
+
+                setStatus(localRecommendations.length ? '' : externalRecommendations.length ? 'Loading…' : 'No recommendations available.');
+                if (externalRecommendations.length) {
+                    const context = await getSeerrContext();
+                    if (context && isCurrent(version, userId)) {
+                        await renderExternalCards(externalRecommendations, context, version, userId);
+                    }
+                }
+
+                if (!grid.children.length) {
+                    setStatus('No recommendations available.');
+                } else {
+                    setStatus('');
+                }
+            }
+
+            async function loadRecommendations() {
+                if (!window.ApiClient?.getJSON || !window.ApiClient?.getUrl) {
+                    setStatus('Please try again later.');
+                    return;
+                }
+
+                const version = ++requestVersion;
+                const userId = window.ApiClient.getCurrentUserId?.();
+                setStatus('Loading…');
+                reload.disabled = true;
+                try {
+                    const response = await window.ApiClient.getJSON(window.ApiClient.getUrl('WatchRecommendations/recommendations'));
+                    if (!isCurrent(version, userId)) return;
+                    await render(response, version, userId);
+                } catch (error) {
+                    if (version !== requestVersion) return;
+                    console.warn('Watch Recommendations: failed to load results', error);
+                    setStatus('Couldn’t load recommendations. Try again.');
+                } finally {
+                    if (version === requestVersion) reload.disabled = false;
+                }
+            }
+
+            reload.addEventListener('click', loadRecommendations);
+            loadRecommendations();
+        })();
+    </script>
 </div>
-<style>
-  .watch-recommendations-page { padding: 1.5rem; }
-  .wr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1rem; margin-top: 1rem; }
-  .wr-card { display: flex; flex-direction: column; min-width: 0; border-radius: .5rem; overflow: hidden; background: rgba(0, 0, 0, .24); }
-  .wr-card img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: rgba(0, 0, 0, .3); }
-  .wr-card-body { padding: .8rem; }
-  .wr-card h2 { font-size: 1rem; margin: 0 0 .4rem; }
-  .wr-card p { margin: .35rem 0; }
-  .wr-card .wr-overview { opacity: .8; font-size: .9rem; }
-  .wr-card button { margin: 0 .8rem .8rem; }
-</style>
-<script>
-(function () {
-  const page = document.querySelector('.watch-recommendations-page');
-  if (!page || page.dataset.initialized === 'true') return;
-  page.dataset.initialized = 'true';
-
-  const status = page.querySelector('.wr-status');
-  const grid = page.querySelector('.wr-grid');
-  const reload = page.querySelector('.wr-reload');
-  let requestVersion = 0;
-
-  function setStatus(message) {
-    status.textContent = message;
-    status.hidden = !message;
-  }
-
-  function addText(parent, tag, className, value) {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    element.textContent = value || '';
-    parent.appendChild(element);
-    return element;
-  }
-
-  function render(data, version, userId) {
-    grid.replaceChildren();
-    const items = Array.isArray(data?.recommendations) ? data.recommendations : [];
-    if (!items.length) {
-      setStatus('No recommendations yet.');
-      return;
-    }
-
-    setStatus('');
-
-    const posterLoads = [];
-    for (const result of items) {
-      const item = result?.item;
-      if (!item) continue;
-      const card = document.createElement('article');
-      card.className = 'wr-card';
-      const jeApi = window.JellyfinEnhanced?.jellyseerrAPI;
-      const tmdbId = item.providerIds?.Tmdb || item.providerIds?.tmdb;
-
-      if (item.isInLibrary && item.id && typeof ApiClient !== 'undefined' && ApiClient.getImageUrl) {
-        const image = document.createElement('img');
-        image.loading = 'lazy';
-        image.alt = '';
-        image.src = ApiClient.getImageUrl(item.id, 'Primary', { maxWidth: 420 });
-        image.addEventListener('error', () => image.remove());
-        card.appendChild(image);
-      } else if (!item.isInLibrary && jeApi && tmdbId && Number.isInteger(Number(tmdbId))) {
-        const getDetails = item.mediaType === 'Movie' ? jeApi.fetchMovieDetails : jeApi.fetchTvShowDetails;
-        if (typeof getDetails === 'function') {
-          const image = document.createElement('img');
-          image.loading = 'lazy';
-          image.alt = '';
-          image.dataset.posterPending = 'true';
-          image.addEventListener('error', () => image.remove());
-          card.appendChild(image);
-          posterLoads.push(async () => {
-            try {
-              const details = await getDetails.call(jeApi, Number(tmdbId));
-              if (version !== requestVersion || userId !== ApiClient.getCurrentUserId?.()) return;
-              const posterPath = details?.posterPath || details?.poster_path;
-              if (!posterPath || typeof posterPath !== 'string') {
-                image.remove();
-                return;
-              }
-
-              const safePosterPath = posterPath.startsWith('/') ? posterPath : `/${posterPath}`;
-              image.src = `https://image.tmdb.org/t/p/w500${safePosterPath}`;
-              delete image.dataset.posterPending;
-            } catch (_) {
-              image.remove();
-            }
-          });
-        }
-      }
-
-      const body = document.createElement('div');
-      body.className = 'wr-card-body';
-      addText(body, 'h2', '', item.name || 'Untitled');
-      if (item.overview) addText(body, 'p', 'wr-overview', item.overview);
-      card.appendChild(body);
-
-      if (!item.isInLibrary) {
-        if (jeApi?.requestMedia && tmdbId) {
-          const button = document.createElement('button');
-          button.className = 'raised button-submit';
-          button.type = 'button';
-          button.textContent = 'Request';
-          button.addEventListener('click', async () => {
-            button.disabled = true;
-            button.textContent = 'Requesting…';
-            try {
-              await jeApi.requestMedia(Number(tmdbId), item.mediaType === 'Movie' ? 'movie' : 'tv');
-              button.textContent = 'Requested';
-            } catch (error) {
-              console.warn('Watch Recommendations: request failed', error);
-              button.textContent = 'Try again';
-              button.disabled = false;
-            }
-          });
-          card.appendChild(button);
-        } else {
-          addText(card, 'p', 'wr-overview', 'Request unavailable.');
-        }
-      }
-
-      grid.appendChild(card);
-    }
-
-    void (async () => {
-      for (let index = 0; index < posterLoads.length; index += 4) {
-        if (version !== requestVersion || userId !== ApiClient.getCurrentUserId?.()) return;
-        await Promise.all(posterLoads.slice(index, index + 4).map(loadPoster => loadPoster()));
-      }
-    })();
-  }
-
-  async function loadRecommendations() {
-    if (typeof ApiClient === 'undefined' || !ApiClient.getJSON || !ApiClient.getUrl) {
-      setStatus('Please try again later.');
-      return;
-    }
-
-    const version = ++requestVersion;
-    const userId = ApiClient.getCurrentUserId?.();
-    setStatus('Loading…');
-    reload.disabled = true;
-    try {
-      const response = await ApiClient.getJSON(ApiClient.getUrl('WatchRecommendations/recommendations'));
-      if (version !== requestVersion || userId !== ApiClient.getCurrentUserId?.()) return;
-      render(response, version, userId);
-    } catch (error) {
-      if (version !== requestVersion) return;
-      console.warn('Watch Recommendations: failed to load results', error);
-      setStatus('Couldn’t load recommendations. Try again.');
-    } finally {
-      if (version === requestVersion) reload.disabled = false;
-    }
-  }
-
-  reload.addEventListener('click', loadRecommendations);
-  loadRecommendations();
-})();
-</script>
+</body>
+</html>

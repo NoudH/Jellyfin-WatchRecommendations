@@ -3,7 +3,12 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { attachScrollButtons, buildRecommendationEntries, toJellyseerrCardItem } = require('../Jellyfin.Plugin.WatchRecommendations/Integrations/KefinTweaksRecommendations.js');
+const {
+    attachScrollButtons,
+    buildRecommendationEntries,
+    getSectionOrder,
+    toJellyseerrCardItem
+} = require('../Jellyfin.Plugin.WatchRecommendations/Integrations/KefinTweaksRecommendations.js');
 
 class FakeElement {
     constructor(tagName) {
@@ -112,7 +117,7 @@ class FakeElement {
         delete this.listeners[name];
     }
 
-    scrollBy({ left }) {
+    scrollBy({left}) {
         this.scrollLeft += left;
         this.listeners.scroll?.();
     }
@@ -166,7 +171,7 @@ class FakeDocument {
 
     querySelector(selector) {
         return selector === '.libraryPage:not(.hide) .homeSectionsContainer'
-            && this.container?.isConnected
+        && this.container?.isConnected
             ? this.container
             : null;
     }
@@ -196,14 +201,15 @@ class FakeDocument {
 }
 
 function createBrowserHarness({
-    includeExternal = false,
-    failSeerrLoad = false,
-    recommendationsFixture,
-    libraryItemsFixture,
-    deferExternalDetails = false,
-    deferJeStatus = false,
-    failExternalDetailsOnce = false
-} = {}) {
+                                  includeExternal = false,
+                                  failSeerrLoad = false,
+                                  rowOrder,
+                                  recommendationsFixture,
+                                  libraryItemsFixture,
+                                  deferExternalDetails = false,
+                                  deferJeStatus = false,
+                                  failExternalDetailsOnce = false
+                              } = {}) {
     const document = new FakeDocument();
     const timers = [];
     const intervals = [];
@@ -232,29 +238,30 @@ function createBrowserHarness({
             providerIds: {}
         }
     }];
-    if (includeExternal) recommendations.push(recommendation('external-id', 'Movie', { tmdbId: 777 }));
+    if (includeExternal) recommendations.push(recommendation('external-id', 'Movie', {tmdbId: 777}));
     const recommendationResults = recommendationsFixture || recommendations;
-    const libraryItems = libraryItemsFixture || [{ Id: recommendationId, Type: 'Movie', Name: 'Local movie' }];
+    const libraryItems = libraryItemsFixture || [{Id: recommendationId, Type: 'Movie', Name: 'Local movie'}];
     let jeEnsureCalls = 0;
     let jeCardsCreated = 0;
     const jellyfinEnhanced = includeExternal ? {
         jellyseerrAPI: {
             checkUserStatus: async () => {
-                if (!deferJeStatus) return { active: true, userFound: true };
-                return new Promise(resolve => deferredJeStatuses.push(() => resolve({ active: true, userFound: true })));
+                if (!deferJeStatus) return {active: true, userFound: true};
+                return new Promise(resolve => deferredJeStatuses.push(() => resolve({active: true, userFound: true})));
             },
-            requestMedia: async () => {},
+            requestMedia: async () => {
+            },
             fetchMovieDetails: async () => {
                 if (failExternalDetailsOnce && externalDetailsFailures++ === 0) {
                     throw new Error('Temporary JE details failure');
                 }
-                const details = { title: 'External movie', posterPath: '/external.jpg' };
+                const details = {title: 'External movie', posterPath: '/external.jpg'};
                 if (!deferExternalDetails) return details;
                 return new Promise(resolve => deferredExternalDetails.push(() => resolve(details)));
             },
-            fetchTvShowDetails: async () => ({ title: 'External show', posterPath: '/external.jpg' })
+            fetchTvShowDetails: async () => ({title: 'External show', posterPath: '/external.jpg'})
         },
-        internals: { jellyseerrUi: {} },
+        internals: {jellyseerrUi: {}},
         loader: {
             ensure: async group => {
                 assert.equal(group.length, 1);
@@ -276,9 +283,9 @@ function createBrowserHarness({
     } : undefined;
     const window = {
         document,
-        location: { origin: 'https://jellyfin.example' },
+        location: {origin: 'https://jellyfin.example'},
         URL,
-        Date: { now: () => currentTime },
+        Date: {now: () => currentTime},
         console: {
             info: (...args) => infos.push(args),
             warn: (...args) => warnings.push(args)
@@ -289,18 +296,18 @@ function createBrowserHarness({
             getImageUrl: (id, type, options) => `https://jellyfin.example/Items/${id}/Images/${type}?maxWidth=${options.maxWidth}`,
             getJSON: url => {
                 requestedUrls.push(url);
-                const result = url.includes('/items') ? { Items: libraryItems } : { recommendations: recommendationResults };
+                const result = url.includes('/items') ? {Items: libraryItems} : {recommendations: recommendationResults};
                 const currentBatch = requestBatch;
                 requestCount++;
                 if (currentBatch === 0) {
-                    return new Promise(resolve => deferredRequests.push({ resolve, result }));
+                    return new Promise(resolve => deferredRequests.push({resolve, result}));
                 }
                 return Promise.resolve(result);
             }
         },
         cardBuilder: {
             buildCard: (item, overflowCard, cardFormat) => {
-                localCardBuilds.push({ overflowCard, cardFormat });
+                localCardBuilds.push({overflowCard, cardFormat});
                 const card = new FakeElement('div');
                 card.dataset.cardId = String(item?.Id);
                 const imageContainer = new FakeElement('a');
@@ -317,17 +324,21 @@ function createBrowserHarness({
             timers.push(callback);
             return timers.length;
         },
-        clearTimeout: () => {},
+        clearTimeout: () => {
+        },
         setInterval: callback => {
             intervals.push(callback);
             return intervals.length;
         },
-        addEventListener: () => {},
+        addEventListener: () => {
+        },
         MutationObserver: class {
-            observe() {}
+            observe() {
+            }
         }
     };
     if (jellyfinEnhanced) window.JellyfinEnhanced = jellyfinEnhanced;
+    if (rowOrder !== undefined) window.WATCH_RECOMMENDATIONS_ROW_ORDER = rowOrder;
     window.window = window;
     window.globalThis = window;
 
@@ -370,7 +381,7 @@ async function settleBrowserTasks() {
     await new Promise(resolve => setImmediate(resolve));
 }
 
-function recommendation(id, mediaType, { inLibrary = false, tmdbId, watched = false, started = false, score = 0 } = {}) {
+function recommendation(id, mediaType, {inLibrary = false, tmdbId, watched = false, started = false, score = 0} = {}) {
     return {
         score,
         item: {
@@ -380,10 +391,39 @@ function recommendation(id, mediaType, { inLibrary = false, tmdbId, watched = fa
             isInLibrary: inLibrary,
             isWatched: watched,
             isStarted: started,
-            providerIds: tmdbId ? { Tmdb: String(tmdbId) } : {}
+            providerIds: tmdbId ? {Tmdb: String(tmdbId)} : {}
         }
     };
 }
+
+test('normalizes the optional home row order to a positive integer', () => {
+    assert.equal(getSectionOrder(12), 12);
+    assert.equal(getSectionOrder('12'), 12);
+    assert.equal(getSectionOrder(undefined), 1000);
+    for (const invalidOrder of [0, -1, 1.5, 'not-a-number', '', null, true]) {
+        assert.equal(getSectionOrder(invalidOrder), 1000);
+    }
+});
+
+test('applies the configured row order to the recommendations section', async () => {
+    const harness = createBrowserHarness({rowOrder: 12});
+    const body = new FakeElement('body');
+    body.isDocumentBody = true;
+    const container = new FakeElement('div');
+    body.appendChild(container);
+    harness.document.container = container;
+    harness.document.body = body;
+    harness.document.readyState = 'interactive';
+    harness.startSecondBatch();
+    harness.document.dispatch('DOMContentLoaded');
+    harness.flushTimers();
+    await settleBrowserTasks();
+
+    const section = container.querySelector('[data-wr-ktw-id="watch-recommendations-kefintweaks"]');
+    assert.ok(section);
+    assert.equal(section.style.order, '12');
+    assert.equal(section.dataset.order, '12');
+});
 
 test('adds Jellyfin scroll arrows that track and control horizontal scrolling', () => {
     const section = new FakeElement('section');
@@ -392,7 +432,7 @@ test('adds Jellyfin scroll arrows that track and control horizontal scrolling', 
     scroller.scrollWidth = 300;
     scroller.scrollLeft = 0;
 
-    const controls = attachScrollButtons(section, scroller, { createElement: tagName => new FakeElement(tagName) });
+    const controls = attachScrollButtons(section, scroller, {createElement: tagName => new FakeElement(tagName)});
     const [leftButton, rightButton] = controls.element.children;
 
     assert.equal(controls.element.className.includes('emby-scrollbuttons'), true);
@@ -498,7 +538,7 @@ test('recreates the recommendations strip if the home screen removes it', async 
 });
 
 test('loads JE Seerr cards on the home screen before rendering external recommendations', async () => {
-    const harness = createBrowserHarness({ includeExternal: true });
+    const harness = createBrowserHarness({includeExternal: true});
     const body = new FakeElement('body');
     body.isDocumentBody = true;
     const container = new FakeElement('div');
@@ -520,7 +560,7 @@ test('loads JE Seerr cards on the home screen before rendering external recommen
 });
 
 test('renders local recommendations while JE user status is still loading', async () => {
-    const harness = createBrowserHarness({ includeExternal: true, deferJeStatus: true });
+    const harness = createBrowserHarness({includeExternal: true, deferJeStatus: true});
     const body = new FakeElement('body');
     body.isDocumentBody = true;
     const container = new FakeElement('div');
@@ -545,7 +585,7 @@ test('renders local recommendations while JE user status is still loading', asyn
 });
 
 test('keeps local cards when JE cannot load its Seerr card module', async () => {
-    const harness = createBrowserHarness({ includeExternal: true, failSeerrLoad: true });
+    const harness = createBrowserHarness({includeExternal: true, failSeerrLoad: true});
     const body = new FakeElement('body');
     body.isDocumentBody = true;
     const container = new FakeElement('div');
@@ -568,7 +608,7 @@ test('keeps local cards when JE cannot load its Seerr card module', async () => 
 });
 
 test('retries missing external cards after a short backoff while keeping local cards visible', async () => {
-    const harness = createBrowserHarness({ includeExternal: true, failExternalDetailsOnce: true });
+    const harness = createBrowserHarness({includeExternal: true, failExternalDetailsOnce: true});
     const body = new FakeElement('body');
     body.isDocumentBody = true;
     const container = new FakeElement('div');
@@ -599,15 +639,15 @@ test('retries missing external cards after a short backoff while keeping local c
 });
 
 test('renders local recommendations while Seerr cards are still loading, then preserves all ranked cards', async () => {
-    const recommendationResults = Array.from({ length: 20 }, (_, index) => {
+    const recommendationResults = Array.from({length: 20}, (_, index) => {
         if (index % 2 === 0) {
-            return recommendation(`local-${index}`, 'Movie', { inLibrary: true, score: 1 - index / 100 });
+            return recommendation(`local-${index}`, 'Movie', {inLibrary: true, score: 1 - index / 100});
         }
-        return recommendation(`external-${index}`, 'Movie', { tmdbId: 1000 + index, score: 1 - index / 100 });
+        return recommendation(`external-${index}`, 'Movie', {tmdbId: 1000 + index, score: 1 - index / 100});
     });
     const libraryItems = recommendationResults
         .filter(result => result.item.isInLibrary)
-        .map(result => ({ Id: result.item.id, Type: 'Movie', Name: result.item.name }));
+        .map(result => ({Id: result.item.id, Type: 'Movie', Name: result.item.name}));
     const harness = createBrowserHarness({
         includeExternal: true,
         recommendationsFixture: recommendationResults,
@@ -641,14 +681,17 @@ test('renders local recommendations while Seerr cards are still loading, then pr
 });
 
 test('limits the strip to 20 cards and fills missing local poster URLs', async () => {
-    const recommendationResults = Array.from({ length: 30 }, (_, index) =>
-        recommendation(`local-${index}`, 'Movie', { inLibrary: true, score: 1 - index / 100 }));
+    const recommendationResults = Array.from({length: 30}, (_, index) =>
+        recommendation(`local-${index}`, 'Movie', {inLibrary: true, score: 1 - index / 100}));
     const libraryItems = recommendationResults.map(result => ({
         Id: result.item.id,
         Type: 'Movie',
         Name: result.item.name
     }));
-    const harness = createBrowserHarness({ recommendationsFixture: recommendationResults, libraryItemsFixture: libraryItems });
+    const harness = createBrowserHarness({
+        recommendationsFixture: recommendationResults,
+        libraryItemsFixture: libraryItems
+    });
     const body = new FakeElement('body');
     body.isDocumentBody = true;
     const container = new FakeElement('div');
@@ -674,7 +717,7 @@ test('limits the strip to 20 cards and fills missing local poster URLs', async (
 });
 
 test('builds local cards at JE overflow size and leaves Seerr poster handling to JE', async () => {
-    const harness = createBrowserHarness({ includeExternal: true });
+    const harness = createBrowserHarness({includeExternal: true});
     const body = new FakeElement('body');
     body.isDocumentBody = true;
     const container = new FakeElement('div');
@@ -690,7 +733,7 @@ test('builds local cards at JE overflow size and leaves Seerr poster handling to
     const section = container.querySelector('[data-wr-ktw-id="watch-recommendations-kefintweaks"]');
     const track = section?.querySelector('.wr-ktw-track');
     assert.ok(track);
-    assert.deepEqual(harness.localCardBuilds()[0], { overflowCard: true, cardFormat: 'portrait' });
+    assert.deepEqual(harness.localCardBuilds()[0], {overflowCard: true, cardFormat: 'portrait'});
     assert.ok(harness.registeredLazyImageRoots().some(element => element.className.includes('wr-ktw-track')));
     const externalCard = track.children.find(card => card.dataset.cardId === '777');
     const externalImageContainer = externalCard.querySelector('.cardImageContainer');
@@ -700,10 +743,10 @@ test('builds local cards at JE overflow size and leaves Seerr poster handling to
 
 test('preserves ranked mixed order and resolves library recommendations to DTOs', () => {
     const localId = 'c0d99bc7664544f6b8f2f47d8829c9b0';
-    const localDto = { Id: localId, Type: 'Series', Name: 'Local show' };
+    const localDto = {Id: localId, Type: 'Series', Name: 'Local show'};
     const entries = buildRecommendationEntries([
-        recommendation('external', 'Movie', { tmdbId: 100, score: 0.9 }),
-        recommendation(localId, 'Series', { inLibrary: true, score: 0.8 })
+        recommendation('external', 'Movie', {tmdbId: 100, score: 0.9}),
+        recommendation(localId, 'Series', {inLibrary: true, score: 0.8})
     ], [localDto], true);
 
     assert.deepEqual(entries.map(entry => entry.item.id), ['external', localId]);
@@ -714,10 +757,10 @@ test('preserves ranked mixed order and resolves library recommendations to DTOs'
 
 test('matches local recommendations when recommendation and DTO GUID formats differ', () => {
     const compactId = 'c0d99bc7664544f6b8f2f47d8829c9b0';
-    const localDto = { Id: 'c0d99bc7-6645-44f6-b8f2-f47d8829c9b0', Type: 'Movie' };
+    const localDto = {Id: 'c0d99bc7-6645-44f6-b8f2-f47d8829c9b0', Type: 'Movie'};
 
     const entries = buildRecommendationEntries([
-        recommendation(compactId, 'Movie', { inLibrary: true })
+        recommendation(compactId, 'Movie', {inLibrary: true})
     ], [localDto], false);
 
     assert.equal(entries.length, 1);
@@ -727,10 +770,10 @@ test('matches local recommendations when recommendation and DTO GUID formats dif
 
 test('uses the Jellyfin item Type when DTO MediaType is the generic Video media type', () => {
     const itemId = 'c0d99bc7664544f6b8f2f47d8829c9b0';
-    const localDto = { Id: itemId, Type: 'Movie', MediaType: 'Video' };
+    const localDto = {Id: itemId, Type: 'Movie', MediaType: 'Video'};
 
     const entries = buildRecommendationEntries([
-        recommendation(itemId, 'Movie', { inLibrary: true })
+        recommendation(itemId, 'Movie', {inLibrary: true})
     ], [localDto], false);
 
     assert.equal(entries.length, 1);
@@ -739,7 +782,7 @@ test('uses the Jellyfin item Type when DTO MediaType is the generic Video media 
 
 test('adapts external recommendations to Jellyfin Enhanced Seerr card data', () => {
     const cardItem = toJellyseerrCardItem({
-        item: { name: 'A Local Name', overview: 'A short overview' },
+        item: {name: 'A Local Name', overview: 'A short overview'},
         mediaType: 'tv',
         tmdbId: 321,
         isInLibrary: false
@@ -748,7 +791,7 @@ test('adapts external recommendations to Jellyfin Enhanced Seerr card data', () 
         poster_path: '/poster.jpg',
         vote_average: 8.2,
         first_air_date: '2024-01-02',
-        mediaInfo: { jellyfinMediaId: 'stale-id', status: 1 }
+        mediaInfo: {jellyfinMediaId: 'stale-id', status: 1}
     });
 
     assert.equal(cardItem.id, 321);
@@ -764,19 +807,19 @@ test('adapts external recommendations to Jellyfin Enhanced Seerr card data', () 
 
 test('keeps library results available and omits off-library titles when JE is unavailable', () => {
     const localId = 'c0d99bc7664544f6b8f2f47d8829c9b0';
-    const localDto = { Id: localId, Type: 'Movie', Name: 'Local movie' };
+    const localDto = {Id: localId, Type: 'Movie', Name: 'Local movie'};
     const entries = buildRecommendationEntries([
-        recommendation('external', 'Movie', { tmdbId: 100, score: 0.9 }),
-        recommendation(localId, 'Movie', { inLibrary: true, score: 0.8 })
+        recommendation('external', 'Movie', {tmdbId: 100, score: 0.9}),
+        recommendation(localId, 'Movie', {inLibrary: true, score: 0.8})
     ], [localDto], false);
 
     assert.deepEqual(entries.map(entry => entry.libraryItem), [localDto]);
 });
 
 test('prefers a newly imported library match over a stale external cache entry', () => {
-    const localDto = { Id: '7d1d1d1d7d1d1d1d7d1d1d1d7d1d1d1d', Type: 'Movie', ProviderIds: { Tmdb: '100' } };
+    const localDto = {Id: '7d1d1d1d7d1d1d1d7d1d1d1d7d1d1d1d', Type: 'Movie', ProviderIds: {Tmdb: '100'}};
     const entries = buildRecommendationEntries([
-        recommendation('external', 'Movie', { tmdbId: 100, score: 0.9 })
+        recommendation('external', 'Movie', {tmdbId: 100, score: 0.9})
     ], [localDto], false);
 
     assert.equal(entries.length, 1);
@@ -786,15 +829,15 @@ test('prefers a newly imported library match over a stale external cache entry',
 
 test('excludes watched, started, unsupported, unresolvable, and duplicate recommendations', () => {
     const localId = 'c0d99bc7664544f6b8f2f47d8829c9b0';
-    const localDto = { Id: localId, Type: 'Movie', ProviderIds: { Tmdb: '100' } };
+    const localDto = {Id: localId, Type: 'Movie', ProviderIds: {Tmdb: '100'}};
     const entries = buildRecommendationEntries([
-        recommendation('watched', 'Movie', { tmdbId: 1, watched: true }),
-        recommendation('started', 'Series', { tmdbId: 2, started: true }),
-        recommendation('music', 'Audio', { tmdbId: 3 }),
-        { score: 0.7, item: { id: 'unknown', mediaType: 'Movie', providerIds: { Tmdb: '4' } } },
+        recommendation('watched', 'Movie', {tmdbId: 1, watched: true}),
+        recommendation('started', 'Series', {tmdbId: 2, started: true}),
+        recommendation('music', 'Audio', {tmdbId: 3}),
+        {score: 0.7, item: {id: 'unknown', mediaType: 'Movie', providerIds: {Tmdb: '4'}}},
         recommendation('missing-tmdb', 'Movie'),
-        recommendation('external', 'Movie', { tmdbId: 100, score: 0.9 }),
-        recommendation(localId, 'Movie', { inLibrary: true, tmdbId: 100, score: 0.8 })
+        recommendation('external', 'Movie', {tmdbId: 100, score: 0.9}),
+        recommendation(localId, 'Movie', {inLibrary: true, tmdbId: 100, score: 0.8})
     ], [localDto], true);
 
     assert.equal(entries.length, 1);

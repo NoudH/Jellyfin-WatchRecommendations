@@ -14,33 +14,26 @@ public sealed class JellyfinEnhancedSeerrConfigurationSource : ISeerrIntegration
                 candidate.GetName().Name,
                 JellyfinEnhancedAssemblyName,
                 StringComparison.OrdinalIgnoreCase));
-        var pluginType = assembly?.GetType(JellyfinEnhancedPluginTypeName, throwOnError: false);
+        var pluginType = assembly?.GetType(JellyfinEnhancedPluginTypeName, false);
         var instance = pluginType?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-        var configuration = instance?.GetType().GetProperty("Configuration", BindingFlags.Public | BindingFlags.Instance)?.GetValue(instance);
+        var configuration = instance?.GetType()
+            .GetProperty("Configuration", BindingFlags.Public | BindingFlags.Instance)?.GetValue(instance);
         return ReadConfiguration(configuration);
     }
 
     public static SeerrIntegrationConfiguration? ReadConfiguration(object? configuration)
     {
-        if (configuration is null)
-        {
-            return null;
-        }
+        if (configuration is null) return null;
 
         var configurationType = configuration.GetType();
         if (configurationType.GetProperty("JellyseerrEnabled") is null
             || (configurationType.GetProperty("JellyseerrUrls") is null
                 && configurationType.GetProperty("JellyseerrBaseUrl") is null)
             || configurationType.GetProperty("JellyseerrApiKey") is null)
-        {
             return null;
-        }
 
         var baseUrls = ReadProperty<string>(configuration, "JellyseerrUrls");
-        if (string.IsNullOrWhiteSpace(baseUrls))
-        {
-            baseUrls = ReadProperty<string>(configuration, "JellyseerrBaseUrl");
-        }
+        if (string.IsNullOrWhiteSpace(baseUrls)) baseUrls = ReadProperty<string>(configuration, "JellyseerrBaseUrl");
 
         return new SeerrIntegrationConfiguration(
             ReadProperty<bool>(configuration, "JellyseerrEnabled"),
@@ -51,7 +44,8 @@ public sealed class JellyfinEnhancedSeerrConfigurationSource : ISeerrIntegration
 
     private static T? ReadProperty<T>(object instance, string name)
     {
-        var value = instance.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)?.GetValue(instance);
+        var value = instance.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
+            ?.GetValue(instance);
         return value is T typedValue ? typedValue : default;
     }
 }

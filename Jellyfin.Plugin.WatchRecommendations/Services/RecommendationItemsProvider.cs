@@ -15,9 +15,9 @@ public sealed class RecommendationItemsProvider : IRecommendationItemsProvider
     private const int DefaultLimit = MaximumLimit;
 
     private readonly RecommendationCacheStore _cacheStore;
-    private readonly IUserManager _userManager;
-    private readonly ILibraryManager _libraryManager;
     private readonly IDtoService _dtoService;
+    private readonly ILibraryManager _libraryManager;
+    private readonly IUserManager _userManager;
 
     public RecommendationItemsProvider(
         RecommendationCacheStore cacheStore,
@@ -34,10 +34,7 @@ public sealed class RecommendationItemsProvider : IRecommendationItemsProvider
     public QueryResult<BaseItemDto>? GetRecommendations(Guid userId, int? limit)
     {
         var user = _userManager.GetUserById(userId);
-        if (user is null)
-        {
-            return null;
-        }
+        if (user is null) return null;
 
         var cache = _cacheStore.Get(userId);
         var items = SelectVisibleLibraryItems(
@@ -49,7 +46,10 @@ public sealed class RecommendationItemsProvider : IRecommendationItemsProvider
         return new QueryResult<BaseItemDto>(dtos);
     }
 
-    public static int BoundLimit(int? limit) => limit is > 0 ? Math.Min(limit.Value, MaximumLimit) : DefaultLimit;
+    public static int BoundLimit(int? limit)
+    {
+        return limit is > 0 ? Math.Min(limit.Value, MaximumLimit) : DefaultLimit;
+    }
 
     public static List<BaseItem> SelectVisibleLibraryItems(
         UserRecommendationCache? cache,
@@ -66,22 +66,14 @@ public sealed class RecommendationItemsProvider : IRecommendationItemsProvider
             var title = recommendation.Item;
             if (title is null || !title.IsInLibrary || title.IsStarted || title.IsWatched
                 || !Guid.TryParse(title.Id, out var itemId) || itemId == Guid.Empty)
-            {
                 continue;
-            }
 
             var item = resolveItem(itemId);
-            if (item is not (Movie or Series) || !seen.Add(item.Id))
-            {
-                continue;
-            }
+            if (item is not (Movie or Series) || !seen.Add(item.Id)) continue;
 
             try
             {
-                if (isVisible(item))
-                {
-                    selected.Add(item);
-                }
+                if (isVisible(item)) selected.Add(item);
             }
             catch (Exception)
             {

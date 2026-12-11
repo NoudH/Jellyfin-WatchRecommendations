@@ -12,10 +12,7 @@ public sealed class PluginRecommendationWeightsProvider : IRecommendationWeights
     public RecommendationWeights GetWeights()
     {
         var configuration = Plugin.Instance?.Configuration;
-        if (configuration is null)
-        {
-            return RecommendationWeights.Default;
-        }
+        if (configuration is null) return RecommendationWeights.Default;
 
         return new RecommendationWeights
         {

@@ -12,7 +12,8 @@ public sealed class RecommendationCacheStore
 
     public RecommendationCacheStore(string pluginsPath)
     {
-        _cacheFilePath = Path.Combine(pluginsPath, "configurations", "Jellyfin.Plugin.WatchRecommendations", "recommendations-cache.json");
+        _cacheFilePath = Path.Combine(pluginsPath, "configurations", "Jellyfin.Plugin.WatchRecommendations",
+            "recommendations-cache.json");
         _entries = Load();
     }
 
@@ -26,9 +27,7 @@ public sealed class RecommendationCacheStore
     {
         ArgumentNullException.ThrowIfNull(result);
         if (result.UserId == Guid.Empty)
-        {
             throw new ArgumentException("A recommendation cache must belong to a Jellyfin user.", nameof(result));
-        }
 
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -49,16 +48,13 @@ public sealed class RecommendationCacheStore
 
     private IReadOnlyDictionary<Guid, UserRecommendationCache> Load()
     {
-        if (!File.Exists(_cacheFilePath))
-        {
-            return new Dictionary<Guid, UserRecommendationCache>();
-        }
+        if (!File.Exists(_cacheFilePath)) return new Dictionary<Guid, UserRecommendationCache>();
 
         try
         {
             var contents = File.ReadAllText(_cacheFilePath);
             return JsonSerializer.Deserialize<Dictionary<Guid, UserRecommendationCache>>(contents, JsonOptions)
-                ?? new Dictionary<Guid, UserRecommendationCache>();
+                   ?? new Dictionary<Guid, UserRecommendationCache>();
         }
         catch (Exception ex) when (ex is IOException or JsonException)
         {
@@ -78,14 +74,11 @@ public sealed class RecommendationCacheStore
             var contents = JsonSerializer.Serialize(entries, JsonOptions);
             await File.WriteAllTextAsync(temporaryPath, contents, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, _cacheFilePath, overwrite: true);
+            File.Move(temporaryPath, _cacheFilePath, true);
         }
         finally
         {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
         }
     }
 }

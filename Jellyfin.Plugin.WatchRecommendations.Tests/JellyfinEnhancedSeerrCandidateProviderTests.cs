@@ -2,7 +2,6 @@ using System.Net;
 using System.Text;
 using Jellyfin.Plugin.WatchRecommendations.Model;
 using Jellyfin.Plugin.WatchRecommendations.Services;
-using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -19,13 +18,11 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
         {
             requests.Add(CloneRequest(request));
             if (request.RequestUri!.AbsolutePath.EndsWith("/api/v1/user", StringComparison.Ordinal))
-            {
                 return JsonResponse($"{{\"results\":[{{\"id\":42,\"jellyfinUserId\":\"{userId:N}\"}}]}}");
-            }
 
             return JsonResponse("""
-                {"results":[{"id":202,"mediaType":"movie","title":"External title","overview":"Overview","genre_ids":[28,878],"release_date":"2025-01-02","vote_average":8.4}]}
-                """);
+                                {"results":[{"id":202,"mediaType":"movie","title":"External title","overview":"Overview","genre_ids":[28,878],"release_date":"2025-01-02","vote_average":8.4}]}
+                                """);
         });
         var filter = new RecordingFilter();
         var provider = CreateProvider(
@@ -33,7 +30,8 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
             new TestHttpClientFactory(handler),
             filter);
 
-        var candidates = await provider.GetCandidatesAsync(userId, [HistorySeed("Movie", "101")], CancellationToken.None);
+        var candidates =
+            await provider.GetCandidatesAsync(userId, [HistorySeed("Movie", "101")], CancellationToken.None);
 
         var candidate = Assert.Single(candidates);
         Assert.Equal("202", candidate.Id);
@@ -55,7 +53,8 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
     [Fact]
     public async Task DoesNotQuerySeerrWhenDisabledOrUserIsBlocked()
     {
-        var handler = new FakeHttpMessageHandler(_ => throw new InvalidOperationException("Seerr should not be called."));
+        var handler =
+            new FakeHttpMessageHandler(_ => throw new InvalidOperationException("Seerr should not be called."));
         var userId = Guid.NewGuid();
 
         var disabledCandidates = await CreateProvider(
@@ -101,7 +100,8 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
             new TestHttpClientFactory(handler),
             new RecordingFilter());
 
-        var candidates = await provider.GetCandidatesAsync(userId, [HistorySeed("Movie", "101")], CancellationToken.None);
+        var candidates =
+            await provider.GetCandidatesAsync(userId, [HistorySeed("Movie", "101")], CancellationToken.None);
 
         Assert.Single(candidates);
         Assert.Equal(3, requests.Count);
@@ -118,18 +118,18 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
         {
             requests.Add(CloneRequest(request));
             if (request.RequestUri!.AbsolutePath.EndsWith("/api/v1/user", StringComparison.Ordinal))
-            {
                 return JsonResponse($"{{\"results\":[{{\"id\":42,\"jellyfinUserId\":\"{userId:N}\"}}]}}");
-            }
 
-            return JsonResponse("{\"results\":[{\"id\":404,\"mediaType\":\"tv\",\"name\":\"Anime series\",\"genre_ids\":[10765]}]}");
+            return JsonResponse(
+                "{\"results\":[{\"id\":404,\"mediaType\":\"tv\",\"name\":\"Anime series\",\"genre_ids\":[10765]}]}");
         });
         var provider = CreateProvider(
             new SeerrIntegrationConfiguration(true, "https://seerr.example", "key", ""),
             new TestHttpClientFactory(handler),
             new RecordingFilter());
 
-        var candidates = await provider.GetCandidatesAsync(userId, [HistorySeed("Series", "303")], CancellationToken.None);
+        var candidates =
+            await provider.GetCandidatesAsync(userId, [HistorySeed("Series", "303")], CancellationToken.None);
 
         var candidate = Assert.Single(candidates);
         Assert.Equal("Series", candidate.MediaType);
@@ -153,7 +153,8 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
             new TestHttpClientFactory(handler),
             new RecordingFilter());
 
-        var candidates = await provider.GetCandidatesAsync(Guid.NewGuid(), [HistorySeed("Series", "101")], CancellationToken.None);
+        var candidates =
+            await provider.GetCandidatesAsync(Guid.NewGuid(), [HistorySeed("Series", "101")], CancellationToken.None);
 
         Assert.Empty(candidates);
         Assert.Equal(1, requestCount);
@@ -180,34 +181,39 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
     private static JellyfinEnhancedSeerrCandidateProvider CreateProvider(
         SeerrIntegrationConfiguration configuration,
         IHttpClientFactory httpClientFactory,
-        ISeerrRecommendationsFilter filter) =>
-        new(
+        ISeerrRecommendationsFilter filter)
+    {
+        return new JellyfinEnhancedSeerrCandidateProvider(
             new TestConfigurationSource(configuration),
             httpClientFactory,
             filter,
             NullLogger<JellyfinEnhancedSeerrCandidateProvider>.Instance);
+    }
 
-    private static RecommendationTitle HistorySeed(string mediaType, string tmdbId) => new()
+    private static RecommendationTitle HistorySeed(string mediaType, string tmdbId)
     {
-        Id = $"seed-{tmdbId}",
-        MediaType = mediaType,
-        Name = "Watched title",
-        ProviderIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Tmdb"] = tmdbId },
-        LastPlayedUtc = DateTime.UtcNow
-    };
+        return new RecommendationTitle
+        {
+            Id = $"seed-{tmdbId}",
+            MediaType = mediaType,
+            Name = "Watched title",
+            ProviderIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Tmdb"] = tmdbId },
+            LastPlayedUtc = DateTime.UtcNow
+        };
+    }
 
-    private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)
+    private static HttpResponseMessage JsonResponse(string json)
     {
-        Content = new StringContent(json, Encoding.UTF8, "application/json")
-    };
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+    }
 
     private static HttpRequestMessage CloneRequest(HttpRequestMessage request)
     {
         var clone = new HttpRequestMessage(request.Method, request.RequestUri);
-        foreach (var header in request.Headers)
-        {
-            clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
-        }
+        foreach (var header in request.Headers) clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
 
         return clone;
     }
@@ -221,7 +227,10 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
             _configuration = configuration;
         }
 
-        public SeerrIntegrationConfiguration GetConfiguration() => _configuration;
+        public SeerrIntegrationConfiguration GetConfiguration()
+        {
+            return _configuration;
+        }
     }
 
     private sealed class LegacyJeConfiguration
@@ -236,7 +245,8 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
         public Guid UserId { get; private set; }
         public string? ApiPath { get; private set; }
 
-        public Task<string?> FilterAsync(string json, string apiPath, Guid jellyfinUserId, CancellationToken cancellationToken)
+        public Task<string?> FilterAsync(string json, string apiPath, Guid jellyfinUserId,
+            CancellationToken cancellationToken)
         {
             UserId = jellyfinUserId;
             ApiPath = apiPath;
@@ -253,7 +263,10 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
             _httpClient = new HttpClient(handler);
         }
 
-        public HttpClient CreateClient(string name) => _httpClient;
+        public HttpClient CreateClient(string name)
+        {
+            return _httpClient;
+        }
     }
 
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
@@ -265,7 +278,10 @@ public class JellyfinEnhancedSeerrCandidateProviderTests
             _responseFactory = responseFactory;
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(_responseFactory(request));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_responseFactory(request));
+        }
     }
 }

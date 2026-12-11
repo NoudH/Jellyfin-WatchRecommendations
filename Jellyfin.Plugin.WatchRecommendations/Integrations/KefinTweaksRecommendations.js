@@ -4,7 +4,19 @@
     const MAX_RESULTS = 20;
     const MAX_CONCURRENT_SEERR_LOOKUPS = 4;
     const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+    const DEFAULT_SECTION_ORDER = 1000;
     const SECTION_ID = 'watch-recommendations-kefintweaks';
+
+    function getSectionOrder(value) {
+        const order = typeof value === 'number'
+            ? value
+            : typeof value === 'string' && value.trim()
+                ? Number(value)
+                : Number.NaN;
+        return Number.isSafeInteger(order) && order > 0 ? order : DEFAULT_SECTION_ORDER;
+    }
+
+    const SECTION_ORDER = getSectionOrder(root.WATCH_RECOMMENDATIONS_ROW_ORDER);
 
     function log(message, details) {
         const info = root.console?.info;
@@ -113,7 +125,7 @@
         const recommendation = entry.item || {};
         const rawVoteAverage = details.voteAverage ?? details.vote_average ?? read(recommendation, 'communityRating', 'CommunityRating');
         const voteAverage = Number(rawVoteAverage);
-        const mediaInfo = details.mediaInfo && typeof details.mediaInfo === 'object' ? { ...details.mediaInfo } : {};
+        const mediaInfo = details.mediaInfo && typeof details.mediaInfo === 'object' ? {...details.mediaInfo} : {};
         delete mediaInfo.jellyfinMediaId;
         delete mediaInfo.jellyfinMediaId4k;
 
@@ -176,7 +188,7 @@
         }
 
         section.appendChild(scrollButtons);
-        scroller.addEventListener('scroll', update, { passive: true });
+        scroller.addEventListener('scroll', update, {passive: true});
 
         let resizeObserver;
         if (typeof ResizeObserverImpl === 'function') {
@@ -196,7 +208,14 @@
         };
     }
 
-    const helpers = { attachScrollButtons, buildRecommendationEntries, getTmdbId, normalizeMediaType, toJellyseerrCardItem };
+    const helpers = {
+        attachScrollButtons,
+        buildRecommendationEntries,
+        getSectionOrder,
+        getTmdbId,
+        normalizeMediaType,
+        toJellyseerrCardItem
+    };
     if (typeof module === 'object' && module.exports) module.exports = helpers;
     if (!root.document) return;
     if (root.__watchRecommendationsKefinTweaksLoaded) {
@@ -248,12 +267,12 @@
     function getJellyseerrCardFactory(je) {
         const publicUi = je?.jellyseerrUI;
         if (typeof publicUi?.createJellyseerrCard === 'function') {
-            return { owner: publicUi, create: publicUi.createJellyseerrCard };
+            return {owner: publicUi, create: publicUi.createJellyseerrCard};
         }
 
         const internalUi = je?.internals?.jellyseerrUi;
         if (typeof internalUi?.createJellyseerrCard === 'function') {
-            return { owner: internalUi, create: internalUi.createJellyseerrCard };
+            return {owner: internalUi, create: internalUi.createJellyseerrCard};
         }
 
         return null;
@@ -298,7 +317,7 @@
             const key = `${version}:${stage}:${reason}`;
             if (!staleLoadLogKeys.has(key)) {
                 staleLoadLogKeys.add(key);
-                log('discarding an outdated result', { stage, reason });
+                log('discarding an outdated result', {stage, reason});
             }
             return false;
         }
@@ -306,26 +325,24 @@
         return true;
     }
 
-    function addStyles() {
-        if (root.document.getElementById(`${SECTION_ID}-styles`)) return;
-        const style = root.document.createElement('style');
-        style.id = `${SECTION_ID}-styles`;
-        style.textContent = `.wr-ktw-section { order: 1000; }`;
-        root.document.head.appendChild(style);
-    }
-
     function createSection(container) {
         let section = container.querySelector(`[data-wr-ktw-id="${SECTION_ID}"]`);
-        if (section) return section;
+        if (section) {
+            section.style.order = String(SECTION_ORDER);
+            section.dataset.order = String(SECTION_ORDER);
+            return section;
+        }
 
         section = root.document.createElement('div');
         section.className = 'verticalSection emby-scroller-container jellyseerr-details-section wr-ktw-section';
         section.dataset.wrKtwId = SECTION_ID;
         section.dataset.jellyseerrSection = 'true';
+        section.style.order = String(SECTION_ORDER);
+        section.dataset.order = String(SECTION_ORDER);
 
         const title = root.document.createElement('h2');
         title.className = 'sectionTitle sectionTitle-cards focuscontainer-x padded-left';
-        title.textContent = 'Recommended for you';
+        title.textContent = 'Recommended For You';
 
         const scroller = root.document.createElement('div');
         scroller.className = 'padded-top-focusscale padded-bottom-focusscale padded-left emby-scroller';
@@ -345,7 +362,7 @@
         section.append(title, scroller);
         section._wrScrollControls = attachScrollButtons(section, scroller);
         container.appendChild(section);
-        log('added the recommendations strip to the home screen', { connected: section.isConnected });
+        log('added the recommendations strip to the home screen', {connected: section.isConnected});
         return section;
     }
 
@@ -373,7 +390,7 @@
             const itemId = read(entry.libraryItem, 'id', 'Id');
             if (imageContainer && itemId && !imageContainer.getAttribute?.('data-src')
                 && !imageContainer.style?.backgroundImage && typeof root.ApiClient?.getImageUrl === 'function') {
-                const imageUrl = root.ApiClient.getImageUrl(itemId, 'Primary', { maxWidth: 420 });
+                const imageUrl = root.ApiClient.getImageUrl(itemId, 'Primary', {maxWidth: 420});
                 if (imageUrl) {
                     imageContainer.setAttribute('data-src', imageUrl);
                     imageContainer.style.backgroundImage = `url(${JSON.stringify(imageUrl)})`;
@@ -458,10 +475,10 @@
         lastLoadSucceeded = false;
         retryAfter = 0;
         const version = ++requestVersion;
-        activeLoad = { container, userId, version };
+        activeLoad = {container, userId, version};
 
         try {
-            log('loading recommendations for the active home screen', { limit: MAX_RESULTS });
+            log('loading recommendations for the active home screen', {limit: MAX_RESULTS});
             const itemsUrl = new URL(root.ApiClient.getUrl('WatchRecommendations/recommendations/items'), root.location.origin);
             itemsUrl.searchParams.set('limit', String(MAX_RESULTS));
             const results = await Promise.allSettled([
@@ -597,17 +614,17 @@
                         renderedLocalCards++;
                     }
                 } else {
-                    externalEntries.push({ entry, index });
+                    externalEntries.push({entry, index});
                 }
             });
             root.cardBuilder?.registerLazyImagesIn?.(track);
 
             let nextExternalIndex = 0;
             const workerCount = Math.min(MAX_CONCURRENT_SEERR_LOOKUPS, externalEntries.length);
-            await Promise.all(Array.from({ length: workerCount }, async () => {
+            await Promise.all(Array.from({length: workerCount}, async () => {
                 while (nextExternalIndex < externalEntries.length) {
                     if (!isCurrent(version, userId, container)) return;
-                    const { entry, index } = externalEntries[nextExternalIndex++];
+                    const {entry, index} = externalEntries[nextExternalIndex++];
                     const card = await buildExternalCard(entry, version, userId, container, jeCardFactory);
                     if (!isCurrent(version, userId, container)) return;
                     if (card) insertCardInRankedOrder(track, card, index, cardIndexes);
@@ -685,19 +702,23 @@
 
     function initialize() {
         if (!root.document.body) {
-            logHomeGate('document-body', 'waiting for the Jellyfin page body', { readyState: root.document.readyState });
+            logHomeGate('document-body', 'waiting for the Jellyfin page body', {readyState: root.document.readyState});
             if (root.document.readyState === 'loading') {
-                root.document.addEventListener('DOMContentLoaded', initialize, { once: true });
+                root.document.addEventListener('DOMContentLoaded', initialize, {once: true});
             } else {
                 root.setTimeout(initialize, 50);
             }
             return;
         }
         log('injector initialized; monitoring Jellyfin home navigation');
-        addStyles();
         if (root.MutationObserver) {
             observer = new root.MutationObserver(scheduleSync);
-            observer.observe(root.document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            observer.observe(root.document.body, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class']
+            });
         }
         root.setInterval(syncHomeScreen, 2500);
         root.addEventListener('hashchange', scheduleSync);

@@ -34,10 +34,10 @@ jobs:
           node-version: 20
 
       - name: Test solution
-        run: dotnet test Jellyfin-FYP.sln --configuration Release --verbosity minimal
+        run: dotnet test Jellyfin-WatchRecommendations.sln --configuration Release --verbosity minimal
 
       - name: Test JavaScript integrations
-        run: node --test Jellyfin.Plugin.WatchRecommendations.Tests/KefinTweaksRecommendations.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/ConfigurationPage.test.cjs
+        run: node --test Jellyfin.Plugin.WatchRecommendations.Tests/KefinTweaksRecommendations.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/ConfigurationPage.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/RecommendationsPage.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/CustomTabsRecommendations.test.cjs
 
       - name: Build and package development plugin
         id: package

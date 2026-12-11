@@ -22,7 +22,7 @@ const fieldIds = [
 test('uses a full HTML document with its inline script inside the Jellyfin page root', () => {
     assert.match(pageHtml, /^<!DOCTYPE html>\s*<html lang="en">/);
     assert.match(pageHtml, /<head>[\s\S]*<\/head>\s*<body>/);
-    assert.match(pageHtml, /<div data-role="page" class="page type-interior pluginConfigurationPage">/);
+    assert.match(pageHtml, /<div\b(?=[^>]*\bdata-role="page")(?=[^>]*\bclass="page type-interior pluginConfigurationPage")[^>]*>/);
     assert.match(pageHtml, /<script>[\s\S]*<\/script>\s*<\/div>\s*<\/body>\s*<\/html>$/);
     assert.doesNotMatch(pageHtml, /data-controller=/);
     assert.doesNotMatch(projectFile, /Configuration\\ConfigurationPage\.js/);
@@ -34,32 +34,41 @@ test('builds setting selectors without template interpolation syntax', () => {
     assert.equal((script.match(/querySelector\('#' \+ field\.id\)/g) ?? []).length, 2);
 });
 
-function runPage(getPluginConfiguration, updatePluginConfiguration = async () => {}) {
+function runPage(getPluginConfiguration, updatePluginConfiguration = async () => {
+}) {
     const inputs = Object.fromEntries(fieldIds.map(id => {
         let value = '';
         const input = {};
         Object.defineProperty(input, 'value', {
             get: () => value,
-            set: nextValue => { value = String(nextValue); }
+            set: nextValue => {
+                value = String(nextValue);
+            }
         });
         return [id, input];
     }));
-    const status = { textContent: '' };
-    const submitButton = { disabled: false };
+    const status = {textContent: ''};
+    const submitButton = {disabled: false};
     const page = createPage();
     let submitHandler;
 
     vm.runInNewContext(script, {
-        document: { querySelector: selector => selector === '.wr-settings' ? page : null },
-        ApiClient: { getPluginConfiguration, updatePluginConfiguration },
-        console: { warn() {} }
+        document: {querySelector: selector => selector === '.wr-settings' ? page : null},
+        ApiClient: {getPluginConfiguration, updatePluginConfiguration},
+        console: {
+            warn() {
+            }
+        }
     });
 
     return {
         inputs,
         status,
         values: () => fieldIds.map(id => inputs[id].value),
-        submit: event => submitHandler(event ?? { preventDefault() {} })
+        submit: event => submitHandler(event ?? {
+            preventDefault() {
+            }
+        })
     };
 
     function createPage() {
@@ -83,7 +92,9 @@ function runPage(getPluginConfiguration, updatePluginConfiguration = async () =>
 
 test('shows defaults while settings load, then displays saved values', async () => {
     let resolveConfiguration;
-    const page = runPage(() => new Promise(resolve => { resolveConfiguration = resolve; }));
+    const page = runPage(() => new Promise(resolve => {
+        resolveConfiguration = resolve;
+    }));
 
     assert.deepEqual(page.values(), ['75', '15', '10', '3', '25', '50', '180']);
 
@@ -102,7 +113,9 @@ test('shows defaults while settings load, then displays saved values', async () 
 });
 
 test('keeps defaults visible when settings cannot be loaded', async () => {
-    const page = runPage(async () => { throw new Error('configuration unavailable'); });
+    const page = runPage(async () => {
+        throw new Error('configuration unavailable');
+    });
     await new Promise(resolve => setImmediate(resolve));
 
     assert.deepEqual(page.values(), ['75', '15', '10', '3', '25', '50', '180']);
@@ -113,7 +126,7 @@ test('initializes settings when Jellyfin executes the script in the page root', 
     let configurationRequests = 0;
     const page = runPage(async () => {
         configurationRequests++;
-        return { SimilarityWeight: 0.4 };
+        return {SimilarityWeight: 0.4};
     });
 
     assert.deepEqual(page.values(), ['75', '15', '10', '3', '25', '50', '180']);
@@ -126,8 +139,10 @@ test('initializes settings when Jellyfin executes the script in the page root', 
 test('saves similarity boosts as fractions and decay as days', async () => {
     let savedConfiguration;
     const page = runPage(
-        async () => ({ SimilarityWeight: 0.75, RatingWeight: 0.15, RecencyWeight: 0.1, InLibraryBoost: 0.03 }),
-        async (_pluginId, configuration) => { savedConfiguration = { ...configuration }; }
+        async () => ({SimilarityWeight: 0.75, RatingWeight: 0.15, RecencyWeight: 0.1, InLibraryBoost: 0.03}),
+        async (_pluginId, configuration) => {
+            savedConfiguration = {...configuration};
+        }
     );
     await new Promise(resolve => setImmediate(resolve));
 
@@ -146,7 +161,9 @@ test('bounds similarity boosts and recent-history decay before saving', async ()
     let savedConfiguration;
     const page = runPage(
         async () => ({}),
-        async (_pluginId, configuration) => { savedConfiguration = { ...configuration }; }
+        async (_pluginId, configuration) => {
+            savedConfiguration = {...configuration};
+        }
     );
     await new Promise(resolve => setImmediate(resolve));
 

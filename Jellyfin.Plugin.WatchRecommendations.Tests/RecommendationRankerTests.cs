@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.WatchRecommendations.Configuration;
 using Jellyfin.Plugin.WatchRecommendations.Model;
 using Jellyfin.Plugin.WatchRecommendations.Services;
 using Xunit;
@@ -89,7 +90,7 @@ public class RecommendationRankerTests
         var ranked = new RecommendationRanker().Rank(profile);
 
         Assert.Equal(new[] { "local", "external" }, ranked.Select(result => result.Item.Id));
-        Assert.Equal(0.03, ranked[0].Score - ranked[1].Score, precision: 10);
+        Assert.Equal(0.03, ranked[0].Score - ranked[1].Score, 10);
 
         var withoutOtherSignals = new RecommendationRanker().Rank(new RecommendationProfile
         {
@@ -100,7 +101,8 @@ public class RecommendationRankerTests
             ]
         });
 
-        Assert.Equal(new[] { "local-no-signals", "external-no-signals" }, withoutOtherSignals.Select(result => result.Item.Id));
+        Assert.Equal(new[] { "local-no-signals", "external-no-signals" },
+            withoutOtherSignals.Select(result => result.Item.Id));
     }
 
     [Fact]
@@ -136,9 +138,9 @@ public class RecommendationRankerTests
         }
 
         var recentScore = ScoreFor(now);
-        Assert.Equal(0.40625, recentScore, precision: 10);
+        Assert.Equal(0.40625, recentScore, 10);
         Assert.True(recentScore > ScoreFor(now.AddDays(-365)));
-        Assert.Equal(0.1625, ScoreFor(null), precision: 10);
+        Assert.Equal(0.1625, ScoreFor(null), 10);
     }
 
     [Fact]
@@ -175,11 +177,11 @@ public class RecommendationRankerTests
             return new RecommendationRanker().Rank(profile, nowUtc: now, weights: weights).Single().Score;
         }
 
-        Assert.Equal(0.4875, ScoreFor(now, 0.5, 30), precision: 10);
-        var expectedThirtyDayScore = 0.325 * Math.Exp(-30d / 730) * (1 + (0.5 * Math.Exp(-1)));
-        Assert.Equal(expectedThirtyDayScore, ScoreFor(now.AddDays(-30), 0.5, 30), precision: 10);
+        Assert.Equal(0.4875, ScoreFor(now, 0.5, 30), 10);
+        var expectedThirtyDayScore = 0.325 * Math.Exp(-30d / 730) * (1 + 0.5 * Math.Exp(-1));
+        Assert.Equal(expectedThirtyDayScore, ScoreFor(now.AddDays(-30), 0.5, 30), 10);
         Assert.True(ScoreFor(now.AddDays(-30), 0.5, 180) > expectedThirtyDayScore);
-        Assert.Equal(0.40625, ScoreFor(now, 0.25, 180), precision: 10);
+        Assert.Equal(0.40625, ScoreFor(now, 0.25, 180), 10);
     }
 
     [Fact]
@@ -213,10 +215,11 @@ public class RecommendationRankerTests
         var ranked = new RecommendationRanker().Rank(profile, weights: weights);
 
         Assert.Equal(new[] { "favorite-match", "ordinary-match" }, ranked.Select(result => result.Item.Id));
-        Assert.Equal(ranked[1].Score * 1.5, ranked[0].Score, precision: 10);
+        Assert.Equal(ranked[1].Score * 1.5, ranked[0].Score, 10);
         Assert.DoesNotContain(ranked, result => result.Item.Id == "favorite");
 
-        var noFavoriteBoost = new RecommendationRanker().Rank(profile, weights: weights with { FavoriteHistoryBoost = 0 });
+        var noFavoriteBoost =
+            new RecommendationRanker().Rank(profile, weights: weights with { FavoriteHistoryBoost = 0 });
         Assert.Equal(noFavoriteBoost.Single(result => result.Item.Id == "favorite-match").Score,
             noFavoriteBoost.Single(result => result.Item.Id == "ordinary-match").Score);
     }
@@ -241,7 +244,7 @@ public class RecommendationRankerTests
 
         var score = new RecommendationRanker().Rank(profile, weights: weights).Single().Score;
 
-        Assert.Equal(0.234, score, precision: 10);
+        Assert.Equal(0.234, score, 10);
     }
 
     [Fact]
@@ -256,14 +259,17 @@ public class RecommendationRankerTests
         ratingCandidate.PremiereDate = now;
         var profile = new RecommendationProfile
         {
-            History = [new RecommendationTitle
-            {
-                MediaType = "Movie",
-                Genres = ["Action"],
-                Completion = 1,
-                UserRating = 10,
-                LastPlayedUtc = now
-            }],
+            History =
+            [
+                new RecommendationTitle
+                {
+                    MediaType = "Movie",
+                    Genres = ["Action"],
+                    Completion = 1,
+                    UserRating = 10,
+                    LastPlayedUtc = now
+                }
+            ],
             Candidates = [similarityCandidate, ratingCandidate]
         };
 
@@ -304,14 +310,16 @@ public class RecommendationRankerTests
     [Fact]
     public void SanitizesRecentHistoryDecayUpperBoundAndInvalidValues()
     {
-        Assert.Equal(3650, new RecommendationWeights { RecentHistoryBoostDecayDays = 5000 }.Sanitize().RecentHistoryBoostDecayDays);
-        Assert.Equal(1, new RecommendationWeights { RecentHistoryBoostDecayDays = -10 }.Sanitize().RecentHistoryBoostDecayDays);
+        Assert.Equal(3650,
+            new RecommendationWeights { RecentHistoryBoostDecayDays = 5000 }.Sanitize().RecentHistoryBoostDecayDays);
+        Assert.Equal(1,
+            new RecommendationWeights { RecentHistoryBoostDecayDays = -10 }.Sanitize().RecentHistoryBoostDecayDays);
     }
 
     [Fact]
     public void RecommendationWeightsMatchTheExistingRankingDefaults()
     {
-        var configuration = new Jellyfin.Plugin.WatchRecommendations.Configuration.PluginConfiguration();
+        var configuration = new PluginConfiguration();
 
         Assert.Equal(RecommendationWeights.Default.SimilarityWeight, configuration.SimilarityWeight);
         Assert.Equal(RecommendationWeights.Default.RatingWeight, configuration.RatingWeight);
@@ -319,7 +327,8 @@ public class RecommendationRankerTests
         Assert.Equal(RecommendationWeights.Default.InLibraryBoost, configuration.InLibraryBoost);
         Assert.Equal(RecommendationWeights.Default.RecentHistoryBoost, configuration.RecentHistoryBoost);
         Assert.Equal(RecommendationWeights.Default.FavoriteHistoryBoost, configuration.FavoriteHistoryBoost);
-        Assert.Equal(RecommendationWeights.Default.RecentHistoryBoostDecayDays, configuration.RecentHistoryBoostDecayDays);
+        Assert.Equal(RecommendationWeights.Default.RecentHistoryBoostDecayDays,
+            configuration.RecentHistoryBoostDecayDays);
     }
 
     [Fact]
@@ -395,8 +404,9 @@ public class RecommendationRankerTests
         string? tmdbId = null,
         bool isStarted = false,
         bool isWatched = false,
-        bool isInLibrary = true) =>
-        new()
+        bool isInLibrary = true)
+    {
+        return new RecommendationTitle
         {
             Id = id,
             MediaType = mediaType,
@@ -409,4 +419,5 @@ public class RecommendationRankerTests
             IsStarted = isStarted,
             IsWatched = isWatched
         };
+    }
 }

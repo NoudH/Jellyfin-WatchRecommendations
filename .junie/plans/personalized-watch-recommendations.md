@@ -18,8 +18,10 @@ Build a Jellyfin plugin that periodically computes personalized movie and series
 - When JE is installed, Seerr is configured, and the relevant integration is usable, include off-library Seerr candidates in the scheduled result cache and offer JE's request action in the view.
 - If JE is absent, unavailable, unconfigured, or a user is not linked, retain library-only results and keep the view usable.
 - Scope history, cached results, and API responses to the authenticated Jellyfin user; never accept an arbitrary user ID from the frontend as authorization.
+- Provide a user-accessible navigation entry for the embedded recommendations page on Jellyfin 12 and document its use with compatible tab/page integrations.
 - Expose a Jellyfin item-list API compatible with KefinTweaks custom home-screen sections, returning only the authenticated user's visible in-library recommendations in standard Jellyfin DTO format.
 - Offer an optional KefinTweaks home-screen integration that renders the top 20 from the cached recommendation list, including off-library Seerr cards with JE poster and request actions when JE is available.
+- Let administrators configure the optional KefinTweaks recommendation row's positive-integer ordering through a global/window variable when importing the script.
 
 ### Scope
 **In scope:** Jellyfin scheduled refresh, per-user hybrid ranking, server-side cached results, an authenticated API and embedded view, optional JE/Seerr candidate and request integration, and an opt-in KefinTweaks JavaScript Injector integration.
@@ -29,7 +31,7 @@ Build a Jellyfin plugin that periodically computes personalized movie and series
 # Technical Design
 
 ### Current Implementation
-The root contains `Jellyfin-FYP.sln` but no plugin implementation. The read-only references establish relevant patterns:
+The root contains `Jellyfin-WatchRecommendations.sln` but no plugin implementation. The read-only references establish relevant patterns:
 - `External/Jellyfin-Enhanced-main/Jellyfin.Plugin.JellyfinEnhanced/ScheduledTasks/BuildTagCacheTask.cs` implements `IScheduledTask` and `IConfigurableScheduledTask`, returns default triggers, and reports task progress.
 - `External/Jellyfin-Enhanced-main/Jellyfin.Plugin.JellyfinEnhanced/Services/TagCacheService.cs` uses a concurrent in-memory cache persisted as JSON, a useful pattern for server-side computed results.
 - `External/Jellyfin-Enhanced-main/Jellyfin.Plugin.JellyfinEnhanced/Controllers/JellyfinEnhancedController.cs` demonstrates authenticated plugin routes. Its Seerr movie/TV recommendation proxy actions are `[Authorize]` endpoints, including `jellyseerr/movie/{tmdbId}/recommendations` and `jellyseerr/tv/{tmdbId}/recommendations`.
@@ -63,7 +65,7 @@ graph TD
 ```
 
 ### File Structure
-Add a plugin project and register it in `Jellyfin-FYP.sln`:
+Add a plugin project and register it in `Jellyfin-WatchRecommendations.sln`:
 - `Jellyfin.Plugin.WatchRecommendations/Jellyfin.Plugin.WatchRecommendations.csproj` and `Plugin.cs` — plugin bootstrap, embedded view, and task/service registration.
 - `Jellyfin.Plugin.WatchRecommendations/ScheduledTasks/RebuildRecommendationsTask.cs` — configurable Jellyfin scheduled task that refreshes users' cached results.
 - `Jellyfin.Plugin.WatchRecommendations/Services/` — user history/library retrieval, hybrid ranking, per-user persisted cache, and optional JE Seerr candidate provider.
@@ -100,7 +102,7 @@ JE's Seerr proxy actions are authenticated controller routes, not a documented c
 ### ✓ Step 1: Bootstrap the plugin, scheduled task, and API/view boundaries
 A buildable Jellyfin plugin registers its recommendations view, configurable refresh task, and authenticated API controller.
 
-- Add the plugin project and register it in `Jellyfin-FYP.sln`, following the `BasePlugin`/`IHasWebPages` and `GetViews()` pattern.
+- Add the plugin project and register it in `Jellyfin-WatchRecommendations.sln`, following the `BasePlugin`/`IHasWebPages` and `GetViews()` pattern.
 - Add `RebuildRecommendationsTask` with `IScheduledTask` and `IConfigurableScheduledTask`, providing a default trigger editable through Jellyfin's Scheduled Tasks UI.
 - Add the controller and embedded page skeleton, establishing that requests resolve the current Jellyfin user from authentication.
 - Verify plugin build and registration of the task, API route, and embedded view.
@@ -179,3 +181,18 @@ The KefinTweaks strip shows no more than 20 recommendations, with working local 
 - Provide a fallback artwork URL for local Jellyfin cards when DTO image data is missing.
 - Diagnose and fix the JE-backed scheduled candidate flow so eligible Seerr recommendations reach the mixed list, preserving safe library-only fallback.
 - Add regression coverage for the visible limit, local poster URLs, and Seerr candidate availability/fallback.
+
+### ✓ Step 12: Configure the KefinTweaks row order
+The injected recommendations section uses a configurable positive-integer order, with invalid or missing values falling back safely.
+
+- Read the row order from a documented global/window variable when the integration initializes.
+- Apply it to the mounted home-screen section so it sorts alongside KefinTweaks rows, with smaller values appearing earlier.
+- Add tests for custom ordering, default ordering, and invalid values.
+
+### ✓ Step 13: Expose the recommendations page through navigation plugins
+Users can open the embedded recommendations page from Jellyfin's navigation, Plugin Pages, or Custom Tabs, with setup documented for compatible Jellyfin 12 releases.
+
+- Add a user-facing page registration or route that serves the existing embedded recommendations page to authenticated users.
+- Add a Custom Tabs adapter that loads the existing page through Jellyfin's authenticated client API and mounts its native grid.
+- Verify the page is reachable through Jellyfin 12's web client and compatible navigation integrations without weakening user-scoped API authorization.
+- Document Plugin Pages and Custom Tabs installation and setup requirements, including compatible release and dependency notes, in the README.

@@ -45,7 +45,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: >-
-          dotnet test Jellyfin-FYP.sln
+          dotnet test Jellyfin-WatchRecommendations.sln
           --configuration Release
           --verbosity minimal
           -p:Version="${RELEASE_VERSION}"
@@ -53,7 +53,7 @@ jobs:
           -p:FileVersion="${RELEASE_VERSION}"
 
       - name: Test JavaScript integrations
-        run: node --test Jellyfin.Plugin.WatchRecommendations.Tests/KefinTweaksRecommendations.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/ConfigurationPage.test.cjs
+        run: node --test Jellyfin.Plugin.WatchRecommendations.Tests/KefinTweaksRecommendations.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/ConfigurationPage.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/RecommendationsPage.test.cjs Jellyfin.Plugin.WatchRecommendations.Tests/CustomTabsRecommendations.test.cjs
 
       - name: Build and package plugin
         id: package

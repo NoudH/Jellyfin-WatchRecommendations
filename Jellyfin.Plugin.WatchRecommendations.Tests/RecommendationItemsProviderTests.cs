@@ -28,11 +28,11 @@ public class RecommendationItemsProviderTests
         var secondId = Guid.NewGuid();
         var hiddenId = Guid.NewGuid();
         var cache = Cache(
-            Title(firstId, isInLibrary: true),
-            Title(externalId, isInLibrary: false),
-            Title(secondId, isInLibrary: true),
-            Title(firstId, isInLibrary: true),
-            Title(hiddenId, isInLibrary: true));
+            Title(firstId, true),
+            Title(externalId, false),
+            Title(secondId, true),
+            Title(firstId, true),
+            Title(hiddenId, true));
         var items = new Dictionary<Guid, BaseItem>
         {
             [firstId] = new Movie { Id = firstId },
@@ -55,11 +55,11 @@ public class RecommendationItemsProviderTests
         var watchedId = Guid.NewGuid();
         var item = new Movie { Id = Guid.NewGuid() };
         var cache = Cache(
-            Title(startedId, isInLibrary: true, isStarted: true),
-            Title(watchedId, isInLibrary: true, isWatched: true),
+            Title(startedId, true, true),
+            Title(watchedId, true, isWatched: true),
             new RecommendationTitle { Id = "not-a-guid", IsInLibrary = true },
-            Title(Guid.NewGuid(), isInLibrary: true),
-            Title(item.Id, isInLibrary: true));
+            Title(Guid.NewGuid(), true),
+            Title(item.Id, true));
 
         var selected = RecommendationItemsProvider.SelectVisibleLibraryItems(
             cache,
@@ -76,30 +76,34 @@ public class RecommendationItemsProviderTests
         var item = new Movie { Id = itemId };
 
         var selected = RecommendationItemsProvider.SelectVisibleLibraryItems(
-            Cache(Title(itemId, isInLibrary: true)),
+            Cache(Title(itemId, true)),
             _ => item,
             _ => throw new InvalidOperationException("Visibility unavailable."));
 
         Assert.Empty(selected);
     }
 
-    private static UserRecommendationCache Cache(params RecommendationTitle[] titles) =>
-        new()
+    private static UserRecommendationCache Cache(params RecommendationTitle[] titles)
+    {
+        return new UserRecommendationCache
         {
             UserId = Guid.NewGuid(),
             Recommendations = titles.Select(title => new ScoredRecommendation { Item = title }).ToList()
         };
+    }
 
     private static RecommendationTitle Title(
         Guid id,
         bool isInLibrary,
         bool isStarted = false,
-        bool isWatched = false) =>
-        new()
+        bool isWatched = false)
+    {
+        return new RecommendationTitle
         {
             Id = id.ToString("N"),
             IsInLibrary = isInLibrary,
             IsStarted = isStarted,
             IsWatched = isWatched
         };
+    }
 }

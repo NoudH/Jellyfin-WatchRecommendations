@@ -23,7 +23,8 @@ public class RecommendationsControllerTests
             var cache = new RecommendationCacheStore(root);
             await cache.ReplaceUserAsync(Cache(authenticatedUserId, "authenticated-title"), CancellationToken.None);
             await cache.ReplaceUserAsync(Cache(otherUserId, "other-title"), CancellationToken.None);
-            var controller = CreateController(cache, new StubRecommendationItemsProvider(), authenticatedUserId, $"?userId={otherUserId}");
+            var controller = CreateController(cache, new StubRecommendationItemsProvider(), authenticatedUserId,
+                $"?userId={otherUserId}");
 
             var response = Assert.IsType<OkObjectResult>(controller.GetRecommendations());
             var result = Assert.IsType<RecommendationsResponse>(response.Value);
@@ -32,11 +33,24 @@ public class RecommendationsControllerTests
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
+    }
+
+    [Fact]
+    public void ServesTheRecommendationsPageAndRejectsUnknownViews()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, $"recommendations-controller-page-test-{Guid.NewGuid():N}");
+        var controller = CreateController(new RecommendationCacheStore(root), new StubRecommendationItemsProvider(),
+            Guid.NewGuid(), null);
+
+        var page = Assert.IsType<FileStreamResult>(controller.GetView("watchRecommendationsPage"));
+        using var reader = new StreamReader(page.FileStream);
+        var html = reader.ReadToEnd();
+
+        Assert.Equal("text/html", page.ContentType);
+        Assert.Contains("watch-recommendations-page", html);
+        Assert.IsType<NotFoundResult>(controller.GetView("missingPage"));
     }
 
     [Fact]
@@ -45,16 +59,14 @@ public class RecommendationsControllerTests
         var root = Path.Combine(AppContext.BaseDirectory, $"recommendations-controller-auth-test-{Guid.NewGuid():N}");
         try
         {
-            var controller = CreateController(new RecommendationCacheStore(root), new StubRecommendationItemsProvider(), null, null);
+            var controller = CreateController(new RecommendationCacheStore(root), new StubRecommendationItemsProvider(),
+                null, null);
 
             Assert.IsType<UnauthorizedResult>(controller.GetRecommendations());
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
@@ -82,17 +94,15 @@ public class RecommendationsControllerTests
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
     [Fact]
     public void HomeScreenItemsRejectRequestsWithoutAValidJellyfinUserClaim()
     {
-        var root = Path.Combine(AppContext.BaseDirectory, $"recommendations-controller-items-auth-test-{Guid.NewGuid():N}");
+        var root = Path.Combine(AppContext.BaseDirectory,
+            $"recommendations-controller-items-auth-test-{Guid.NewGuid():N}");
         var provider = new StubRecommendationItemsProvider();
         try
         {
@@ -103,10 +113,7 @@ public class RecommendationsControllerTests
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 
@@ -119,28 +126,25 @@ public class RecommendationsControllerTests
         var controller = new RecommendationsController(cache, itemsProvider);
         var context = new DefaultHttpContext();
         if (userId.HasValue)
-        {
             context.User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim("Jellyfin-UserId", userId.Value.ToString())],
                 "TestAuthentication"));
-        }
 
-        if (query is not null)
-        {
-            context.Request.QueryString = new QueryString(query);
-        }
+        if (query is not null) context.Request.QueryString = new QueryString(query);
 
         controller.ControllerContext = new ControllerContext { HttpContext = context };
         return controller;
     }
 
-    private static UserRecommendationCache Cache(Guid userId, string title) =>
-        new()
+    private static UserRecommendationCache Cache(Guid userId, string title)
+    {
+        return new UserRecommendationCache
         {
             UserId = userId,
             RefreshedAtUtc = DateTime.UtcNow,
             Recommendations = [new ScoredRecommendation { Item = new RecommendationTitle { Name = title }, Score = 1 }]
         };
+    }
 
     private sealed class StubRecommendationItemsProvider : IRecommendationItemsProvider
     {
