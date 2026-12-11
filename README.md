@@ -14,10 +14,11 @@ A Jellyfin plugin that creates personalized movie and series recommendations fro
 ## Requirements
 
 - Jellyfin Server 12.0 or later.
-- **Optional**: [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) in combination with [Seerr](https://github.com/seerr-team/seerr) is optional, but recommended; it is used for Seerr candidates and JE-powered posters/request actions for off-library titles.
-- **Optional**: [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages) to add a recommendations page to the web client.
-- **Optional**: [Custom Tabs](https://github.com/IAmParadox27/jellyfin-plugin-custom-tabs) to add the recommendations page as a Jellyfin tab.
-- **Optional**: [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) can be used to add a recommendations row to the home screen.
+- **Recommended**: [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) in combination with [Seerr](https://github.com/seerr-team/seerr); it is used for Seerr candidates and JE-powered posters/request actions for off-library titles.
+- **Recommended**: [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks); can be used to add a recommendations row to the home screen.
+- **Recommended**: [JavaScript Injector](https://github.com/n00bcodr/Jellyfin-JavaScript-Injector); required for certain features and installations.
+- **Optional**: [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages); to add a recommendations page to the web client.
+- **Optional**: [Custom Tabs](https://github.com/IAmParadox27/jellyfin-plugin-custom-tabs); to add the recommendations page as a Jellyfin tab.
 
 ## Install from a plugin repository
 
@@ -59,7 +60,7 @@ To show only titles already in your library, add a KefinTweaks query with type *
 
 #### Include external Seerr titles
 
-To show library and off-library titles together in a **Recommended** row, install KefinTweaks and Jellyfin's JavaScript Injector, then add this script in the Injector:
+To show library and off-library titles together in a **Recommended** row, install KefinTweaks and the JavaScript Injector plugin, then add this script in the Injector:
 
 ```javascript
 window.WATCH_RECOMMENDATIONS_ROW_ORDER = 15; // Positive integer; lower values appear earlier (default: 1000)
