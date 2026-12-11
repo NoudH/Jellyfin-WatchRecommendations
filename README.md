@@ -48,10 +48,10 @@ Install [Custom Tabs](https://github.com/IAmParadox27/jellyfin-plugin-custom-tab
     <p class="fieldDescription">Loading recommendations…</p>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/gh/NoudH/Jellyfin-WatchRecommendations@master/Jellyfin.Plugin.WatchRecommendations/Integrations/CustomTabsRecommendations.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/NoudH/Jellyfin-WatchRecommendations@latest/Jellyfin.Plugin.WatchRecommendations/Integrations/CustomTabsRecommendations.js"></script>
 ```
 
-Save the tab and refresh Jellyfin. For development builds, replace `@master` with `@Dev`. Custom Tabs and its dependency are version-specific; install releases compatible with your Jellyfin server.
+Save the tab and refresh Jellyfin. For development builds, replace `@latest` with `@Dev`. Custom Tabs and its dependency are version-specific; install releases compatible with your Jellyfin server.
 
 ### KefinTweaks home-screen row
 
@@ -65,14 +65,14 @@ To show library and off-library titles together in a **Recommended** row, instal
 window.WATCH_RECOMMENDATIONS_ROW_ORDER = 15; // Positive integer; lower values appear earlier (default: 1000)
 
 const script = document.createElement('script');
-script.src = 'https://cdn.jsdelivr.net/gh/NoudH/Jellyfin-WatchRecommendations@master/Jellyfin.Plugin.WatchRecommendations/Integrations/KefinTweaksRecommendations.js';
+script.src = 'https://cdn.jsdelivr.net/gh/NoudH/Jellyfin-WatchRecommendations@latest/Jellyfin.Plugin.WatchRecommendations/Integrations/KefinTweaksRecommendations.js';
 script.async = true;
 document.head.appendChild(script);
 ```
 
 Change `WATCH_RECOMMENDATIONS_ROW_ORDER` to set the row's position alongside other home-screen rows; it must be a positive integer. Default is `1000`.
 
-For builds from `Dev`, replace `@master` with `@Dev`. The row shows up to 20 top-ranked titles, using normal Jellyfin cards for library titles and JE's Seerr cards for off-library titles, including JE's poster and request controls. If JE is unavailable, only library titles appear. Disable the custom endpoint row above to avoid duplicates.
+For builds from `Dev`, replace `@latest` with `@Dev`. The row shows up to 20 top-ranked titles, using normal Jellyfin cards for library titles and JE's Seerr cards for off-library titles, including JE's poster and request controls. If JE is unavailable, only library titles appear. Disable the custom endpoint row above to avoid duplicates.
 
 ## Build and test
 
@@ -93,4 +93,4 @@ The plugin assembly is produced under `Jellyfin.Plugin.WatchRecommendations\bin\
 
 ## Releases
 
-Pushing a tag in the format `vMAJOR.MINOR.PATCH.REVISION` runs the stable build and test workflow, creates a GitHub Release, and updates `manifest.json`. To get the latest development build, use the `manifest-dev.json` from the Dev branch instead.
+Pushing a three-part SemVer tag such as `v1.2.3` runs the stable build and test workflow, creates a GitHub Release, and updates `manifest.json`. The plugin assembly and manifest use Jellyfin-compatible four-part versions by appending `.0` (for example, `1.2.3.0`). To get the latest development build, use the `manifest-dev.json` from the Dev branch instead.

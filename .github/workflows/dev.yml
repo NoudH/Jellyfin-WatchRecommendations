@@ -5,6 +5,7 @@ on:
     branches:
       - Dev
     paths-ignore:
+      - 'README.md'
       - 'manifest-dev.json'
 
 permissions:
