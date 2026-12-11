@@ -16,6 +16,14 @@
         return Number.isSafeInteger(order) && order > 0 ? order : DEFAULT_SECTION_ORDER;
     }
 
+    function isMobileLayout() {
+        if (typeof root.navigator?.userAgentData?.mobile === 'boolean') {
+            return root.navigator.userAgentData.mobile;
+        }
+
+        return root.navigator?.maxTouchPoints > 0 && root.matchMedia?.('(pointer: coarse)').matches === true;
+    }
+
     const SECTION_ORDER = getSectionOrder(root.WATCH_RECOMMENDATIONS_ROW_ORDER);
 
     function log(message, details) {
@@ -326,6 +334,7 @@
     }
 
     function createSection(container) {
+        const mobile = isMobileLayout();
         let section = container.querySelector(`[data-wr-ktw-id="${SECTION_ID}"]`);
         if (section) {
             section.style.order = String(SECTION_ORDER);
@@ -345,18 +354,22 @@
         title.textContent = 'Recommended For You';
 
         const scroller = root.document.createElement('div');
-        scroller.className = 'padded-top-focusscale padded-bottom-focusscale padded-left emby-scroller';
+        scroller.className = `padded-top-focusscale padded-bottom-focusscale padded-left emby-scroller${mobile ? ' custom-scroller scrollX hiddenScrollX' : ''}`;
         scroller.dataset.horizontal = 'true';
         scroller.dataset.centerfocus = 'card';
-        scroller.dataset.scrollModeX = 'custom';
+        scroller.dataset.scrollModeX = mobile ? 'native' : 'custom';
         scroller.style.scrollSnapType = 'none';
         scroller.style.touchAction = 'auto';
         scroller.style.overscrollBehaviorX = 'contain';
         scroller.style.overscrollBehaviorY = 'auto';
         scroller.style.webkitOverflowScrolling = 'touch';
+        if (mobile) {
+            scroller.style.overflowX = 'auto';
+            scroller.style.overflowY = 'hidden';
+        }
 
         const track = root.document.createElement('div');
-        track.className = 'focuscontainer-x itemsContainer scrollSlider animatedScrollX wr-ktw-track';
+        track.className = `focuscontainer-x itemsContainer scrollSlider${mobile ? '' : ' animatedScrollX'} wr-ktw-track`;
         track.style.whiteSpace = 'nowrap';
         scroller.appendChild(track);
         section.append(title, scroller);

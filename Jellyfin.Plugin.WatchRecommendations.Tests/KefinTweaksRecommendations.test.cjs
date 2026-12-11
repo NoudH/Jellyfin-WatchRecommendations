@@ -203,6 +203,7 @@ class FakeDocument {
 function createBrowserHarness({
                                   includeExternal = false,
                                   failSeerrLoad = false,
+                                  mobile = false,
                                   rowOrder,
                                   recommendationsFixture,
                                   libraryItemsFixture,
@@ -283,6 +284,7 @@ function createBrowserHarness({
     } : undefined;
     const window = {
         document,
+        navigator: {userAgentData: {mobile}},
         location: {origin: 'https://jellyfin.example'},
         URL,
         Date: {now: () => currentTime},
@@ -453,6 +455,33 @@ test('adds Jellyfin scroll arrows that track and control horizontal scrolling', 
     controls.update();
     assert.equal(controls.element.classList.contains('hide'), true);
     controls.disconnect();
+});
+
+test('uses native horizontal scrolling for the mobile recommendations row', async () => {
+    const harness = createBrowserHarness({mobile: true});
+    const body = new FakeElement('body');
+    body.isDocumentBody = true;
+    const container = new FakeElement('div');
+    body.appendChild(container);
+    harness.document.container = container;
+    harness.document.body = body;
+    harness.document.readyState = 'interactive';
+    harness.startSecondBatch();
+    harness.document.dispatch('DOMContentLoaded');
+    harness.flushTimers();
+    await settleBrowserTasks();
+
+    const section = container.querySelector('[data-wr-ktw-id="watch-recommendations-kefintweaks"]');
+    const scroller = section?.children[1];
+    const track = scroller?.querySelector('.wr-ktw-track');
+    assert.ok(section, 'the recommendations section should be created');
+    assert.equal(scroller.dataset.scrollModeX, 'native');
+    assert.match(scroller.className, /custom-scroller/);
+    assert.match(scroller.className, /scrollX/);
+    assert.match(scroller.className, /hiddenScrollX/);
+    assert.equal(scroller.style.overflowX, 'auto');
+    assert.equal(scroller.style.overflowY, 'hidden');
+    assert.ok(!track.className.includes('animatedScrollX'));
 });
 
 test('waits for Jellyfin DOM readiness and retries a stale home-screen render', async () => {
