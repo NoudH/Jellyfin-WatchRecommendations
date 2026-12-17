@@ -37,8 +37,10 @@ public class RecommendationsRefreshServiceTests
                 cache,
                 NullLogger<RecommendationsRefreshService>.Instance);
 
-            await service.RefreshAllUsersAsync(new NoOpProgress(), CancellationToken.None);
+            var exception = await Assert.ThrowsAsync<AggregateException>(() =>
+                service.RefreshAllUsersAsync(new NoOpProgress(), CancellationToken.None));
 
+            Assert.Contains("1 of 2", exception.Message);
             Assert.Equal("previous", cache.Get(failedUserId)?.Recommendations.Single().Item.Name);
             Assert.Contains(cache.Get(successfulUserId)!.Recommendations, item => item.Item.Name == "external");
         }
@@ -78,7 +80,7 @@ public class RecommendationsRefreshServiceTests
     }
 
     [Fact]
-    public async Task SeerrProviderFailureKeepsThePreviousCache()
+    public async Task SeerrProviderFailureRefreshesUsingLocalRecommendations()
     {
         var root = Path.Combine(AppContext.BaseDirectory, $"recommendations-seerr-failure-test-{Guid.NewGuid():N}");
         var userId = Guid.NewGuid();
@@ -102,9 +104,10 @@ public class RecommendationsRefreshServiceTests
 
             await service.RefreshAllUsersAsync(new NoOpProgress(), CancellationToken.None);
 
-            var recommendations = cache.Get(userId)!.Recommendations;
-            var recommendation = Assert.Single(recommendations);
-            Assert.Equal("previous", recommendation.Item.Name);
+            var refreshed = cache.Get(userId)!;
+            var recommendation = Assert.Single(refreshed.Recommendations);
+            Assert.Equal("new", recommendation.Item.Name);
+            Assert.True(refreshed.RefreshedAtUtc > DateTime.UtcNow.AddMinutes(-1));
         }
         finally
         {

@@ -196,3 +196,10 @@ Users can open the embedded recommendations page from Jellyfin's navigation, Plu
 - Add a Custom Tabs adapter that loads the existing page through Jellyfin's authenticated client API and mounts its native grid.
 - Verify the page is reachable through Jellyfin 12's web client and compatible navigation integrations without weakening user-scoped API authorization.
 - Document Plugin Pages and Custom Tabs installation and setup requirements, including compatible release and dependency notes, in the README.
+
+### ✓ Step 14: Fix scheduled recommendation refresh
+The scheduled task reliably recomputes and persists recommendation results for each Jellyfin user so the API and views return refreshed data.
+
+- Trace scheduled task activation, user profile loading, ranking, and per-user cache replacement to identify why results remain stale.
+- Add a regression test that reproduces the failure and verify the scheduled refresh updates served recommendations.
+- Preserve per-user failure isolation and the previous cache when a user's refresh genuinely fails.
